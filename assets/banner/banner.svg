@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="title">
+<title id="title">Three paper studies of a traveler, mountain ridges and a framed shot</title>
+<defs>
+  <pattern id="paper" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#ecdcb9"/><path d="M2 6h2m7 7h1" stroke="#cfbd96"/></pattern>
+  <g id="traveler"><circle cy="-59" r="13" fill="#203641"/><path d="m-9-47 22 2 18 75-54-4z" fill="#cb882d"/><path d="m-13 24 13 2-5 41h-11zm20 1 11-1 6 40-11 1z" fill="#233b42"/><path d="m8-39-24 38 14 6 17-36z" fill="#865b36"/></g>
+  <g id="ridge"><rect width="340" height="382" fill="#f5deb0"/><circle cx="233" cy="91" r="48" fill="#ea8466"/><path d="m0 189 77-61 62 37 94-60 107 65v212H0z" fill="#94bab0"/><path d="m0 219 105-54 48 28 95-52 92 38v203H0z" fill="#58928c"/><path d="m0 300 102-79 55 32 109-65 74 22v172H0z" fill="#336467"/><path d="m0 333 88-45 61 16 69-17 122 43v52H0z" fill="#203b46"/></g>
+</defs>
+<rect width="1280" height="640" fill="url(#paper)"/>
+<g transform="translate(47 109) rotate(-5 177 202)"><rect width="366" height="426" fill="#f8edd2"/><rect x="14" y="15" width="338" height="382" fill="#e1c59a"/><circle cx="170" cy="158" r="109" fill="#efd7aa"/><path d="m14 326 104-37 84 14 150-26v119H14z" fill="#45676a"/><use xlink:href="#traveler" transform="translate(180 207) scale(1.52)"/></g>
+<g transform="translate(433 87) rotate(2 180 210)"><rect width="370" height="429" fill="#fff2d0"/><use xlink:href="#ridge" x="15" y="16"/></g>
+<g transform="translate(811 113) rotate(-3 200 200)"><rect width="415" height="423" rx="4" fill="#192f3d"/><use xlink:href="#ridge" transform="translate(35 48) scale(1 .86)"/><use xlink:href="#traveler" transform="translate(174 273) scale(.67)"/><path d="M22 74V36h52m268 0h47v38m0 276v38h-47m-268 0H22v-38" fill="none" stroke="#ffe6ac" stroke-width="5"/></g>
+</svg>
