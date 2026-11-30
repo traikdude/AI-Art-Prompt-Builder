@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🎨 AI Art Prompt Builder Dashboard v5.2.0</title>
+    <title>🎨 AI Art Prompt Builder Dashboard v5.3.0</title>
     <style>
         /* 🎨✨ ENHANCED MODERN DESIGN SYSTEM V5.2.0 🌈💫 */
         * {
@@ -418,13 +418,171 @@
             font-weight: 600;
             margin-left: var(--spacing-xs);
         }
+
+        /* ⭐ Studio v5.3.0: view toggles, per-category search, list view, favorites, custom items */
+        .vt-btn {
+            padding: 5px 12px;
+            border-radius: 6px;
+            border: 1px solid #c7d2fe;
+            background: var(--white);
+            color: #374151;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .vt-btn.active {
+            background: #6366f1;
+            color: var(--white);
+        }
+
+        .cat-search {
+            width: 100%;
+            padding: 6px 10px;
+            border: 1.5px solid #e5e7eb;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            margin-bottom: 6px;
+        }
+
+        .cat-search:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .list-view {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            max-height: 220px;
+            overflow-y: auto;
+            border: 1.5px solid #e5e7eb;
+            border-radius: 6px;
+            padding: 6px;
+        }
+
+        .list-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            border: 1px solid transparent;
+        }
+
+        .list-row:hover {
+            background: #eef2ff;
+        }
+
+        .list-row.selected {
+            background: #e0e7ff;
+            border-color: #c7d2fe;
+            font-weight: 600;
+            color: #3730a3;
+        }
+
+        .list-row .fav-star {
+            margin-left: auto;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 0.95rem;
+            color: #d1d5db;
+            padding: 0 2px;
+            line-height: 1;
+        }
+
+        .list-row .fav-star.active {
+            color: #eab308;
+        }
+
+        .list-row .custom-del {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #9ca3af;
+            font-size: 1rem;
+            padding: 0 2px;
+            line-height: 1;
+        }
+
+        .list-row .custom-del:hover {
+            color: var(--danger);
+        }
+
+        .fav-chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-bottom: 6px;
+        }
+
+        .fav-chip {
+            background: #fef9c3;
+            border: 1px solid #fde047;
+            color: #713f12;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 3px 9px;
+            border-radius: 9999px;
+            cursor: pointer;
+        }
+
+        .fav-chip:hover {
+            background: #fef08a;
+        }
+
+        .fav-chip.selected {
+            background: #fde047;
+        }
+
+        .custom-add-row {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .custom-add-row input {
+            flex: 1;
+            padding: 6px 10px;
+            border: 1.5px solid #e5e7eb;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            min-width: 0;
+        }
+
+        .custom-add-row button {
+            background: #f59e0b;
+            color: var(--white);
+            border: none;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .add-cat-btn {
+            background: #6366f1;
+            color: var(--white);
+            border: none;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 10px;
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <!-- 🎯 Header Section -->
         <div class="header">
-            <h1>🎨✨ AI Art Prompt Builder v5.2.0</h1>
+            <h1>🎨✨ AI Art Prompt Builder v5.3.0</h1>
             <p>Create Professional AI Art Prompts with Interactive Category Selection</p>
         </div>
 
@@ -472,6 +630,15 @@
                 <button type="button" class="btn" onclick="applyPreset('gothic')" style="background: #18181b; color: #e4e4e7; border: 1px solid #71717a; padding: 6px 12px; font-size: 0.8rem; font-weight: 600; border-radius: 6px; cursor: pointer;">🕯️ Gothic Fantasy</button>
                 <button type="button" class="btn" onclick="applyRandomPreset()" style="background: #eef2ff; color: #4f46e5; border: 1px solid #818cf8; padding: 6px 12px; font-size: 0.8rem; font-weight: 700; border-radius: 6px; cursor: pointer;">🎲 Random Inspiration</button>
             </div>
+        </div>
+
+        <!-- ⭐ Studio View Controls (v5.3.0) -->
+        <div style="background: #eef2ff; border: 2px solid #e0e7ff; border-radius: var(--radius-md); padding: 10px 14px; margin-bottom: var(--spacing-lg); display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <span style="font-weight: 700; color: #1e1b4b; font-size: 0.85rem;">🧭 Studio View:</span>
+            <button type="button" class="vt-btn active" id="vt-view-dropdown" onclick="setViewMode('dropdown')">🔽 Dropdown</button>
+            <button type="button" class="vt-btn" id="vt-view-list" onclick="setViewMode('list')">📋 List</button>
+            <button type="button" class="vt-btn" id="vt-sort" onclick="toggleSortAZ()">🔤 Sort A–Z: Off</button>
+            <span style="font-weight: normal; font-size: 0.78rem; color: #64748b;">List view has ⭐ favorites per item; favorites always pin first. Each category has its own 🔍 search box.</span>
         </div>
 
         <!-- 📊 Main Content Grid -->
@@ -530,6 +697,7 @@
                     <button class="btn" id="btn-mode-card" onclick="setPromptMode('card')" style="font-size: 0.8rem; padding: 5px 12px; background: #e5e7eb; color: #374151; border-radius: 6px;">💬 Debt Dispute Card</button>
                     <button class="btn" id="btn-mode-structured" onclick="setPromptMode('structured')" style="font-size: 0.8rem; padding: 5px 12px; background: #e5e7eb; color: #374151; border-radius: 6px;">🏷️ Structured</button>
                     <button class="btn" id="btn-mode-prefix" onclick="setPromptMode('prefix')" style="font-size: 0.8rem; padding: 5px 12px; background: #e5e7eb; color: #374151; border-radius: 6px;">⚡ With Prefix</button>
+                    <button class="btn" id="btn-mode-prose" onclick="setPromptMode('prose')" style="font-size: 0.8rem; padding: 5px 12px; background: #e5e7eb; color: #374151; border-radius: 6px;">📖 Prose</button>
                 </div>
             </div>
             
@@ -630,6 +798,12 @@
             sceneSelections: 0,
             cameraSelections: 0
         };
+
+        // ⭐ Studio v5.3.0 state: view mode, A–Z sort, per-category search, pending categories
+        let viewMode = 'dropdown'; // 'dropdown' | 'list'
+        let sortAZ = false;
+        let searchFilters = {}; // 'section|category' -> query string
+        let pendingCategories = {}; // 'section|category' -> true (created via + Category, no values yet)
 
         // 🚀 Initialize Dashboard (Multi-Tier Blazing Fast Loading)
         window.onload = function() {
@@ -742,11 +916,319 @@
             updateSelectionCounters();
         }
 
-        let promptMode = 'clean'; // 'clean' | 'card' | 'structured' | 'prefix'
+        // ═══════════════════════════════════════════════════════════════════
+        // ⭐ STUDIO v5.3.0 — SEARCH, VIEWS, FAVORITES, CUSTOM ITEMS, CATEGORIES
+        // ═══════════════════════════════════════════════════════════════════
+
+        // Escape a value for safe use inside a single-quoted onclick argument
+        function escArg(s) {
+            return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        }
+
+        // Set of favorited values for one category (from categoriesData.favorites keys)
+        function getFavoriteSet(section, category) {
+            const set = new Set();
+            const favs = (categoriesData && categoriesData.favorites) || [];
+            const prefix = section + '|' + category + '|';
+            favs.forEach(k => {
+                if (String(k).indexOf(prefix) === 0) set.add(String(k).slice(prefix.length));
+            });
+            return set;
+        }
+
+        // True when the value lives in the ⭐ My Items store for this category
+        function isCustomItem(section, category, value) {
+            const customs = (categoriesData && categoriesData.customs && categoriesData.customs[section]) || {};
+            return (customs[category] || []).indexOf(String(value)) !== -1;
+        }
+
+        // Display ordering: favorites pinned first (always), then A–Z if sort is
+        // on, otherwise the bank's own order
+        function getDisplayValues(section, category, values) {
+            const favs = getFavoriteSet(section, category);
+            const fav = [];
+            const rest = [];
+            (values || []).forEach(v => {
+                if (favs.has(String(v))) fav.push(v);
+                else rest.push(v);
+            });
+            if (sortAZ) {
+                const alpha = (a, b) => String(a).toLowerCase().localeCompare(String(b).toLowerCase());
+                fav.sort(alpha);
+                rest.sort(alpha);
+            }
+            return fav.concat(rest);
+        }
+
+        // 🧭 Global view toggle: Dropdown | List
+        function setViewMode(mode) {
+            viewMode = mode;
+            const dd = document.getElementById('vt-view-dropdown');
+            const li = document.getElementById('vt-view-list');
+            if (dd) dd.classList.toggle('active', mode === 'dropdown');
+            if (li) li.classList.toggle('active', mode === 'list');
+            renderAllCategories();
+            renderAllTags();
+        }
+
+        // 🔤 Global A–Z sort toggle
+        function toggleSortAZ() {
+            sortAZ = !sortAZ;
+            const btn = document.getElementById('vt-sort');
+            if (btn) {
+                btn.textContent = sortAZ ? '🔤 Sort A–Z: On' : '🔤 Sort A–Z: Off';
+                btn.classList.toggle('active', sortAZ);
+            }
+            renderAllCategories();
+            renderAllTags();
+        }
+
+        // Re-render every category's tag cloud from current selections
+        function renderAllTags() {
+            ['character', 'scene', 'camera'].forEach(sec => {
+                const cats = categoriesData[sec] || {};
+                Object.keys(cats).forEach(cat => renderCategoryTags(sec, cat));
+            });
+            updateSelectionCounters();
+        }
+
+        // 🔍 Per-category search: store the query, re-render only that control
+        // (the search input itself is outside the re-rendered region, so it
+        // keeps focus while typing)
+        function handleCategorySearch(section, category, query) {
+            searchFilters[section + '|' + category] = query || '';
+            renderCategoryControl(section, category);
+        }
+
+        // ⭐ Favorites quick-add chips (dropdown view)
+        function renderFavChipsHtml(section, category, catEsc) {
+            const favSet = getFavoriteSet(section, category);
+            if (favSet.size === 0) return '';
+            const selected = (selections[section] && selections[section][category]) || [];
+            let chips = '';
+            favSet.forEach(v => {
+                const isSel = selected.indexOf(String(v)) !== -1;
+                chips += `<button type="button" class="fav-chip ${isSel ? 'selected' : ''}" title="Quick-add favorite" onclick="addSelection('${section}', '${catEsc}', '${escArg(v)}')">⭐ ${v}</button>`;
+            });
+            return `<div class="fav-chip-row">${chips}</div>`;
+        }
+
+        // One list-view row: click toggles selection, ★ toggles favorite,
+        // × deletes (custom items only — presets never render it)
+        function listRowHtml(section, category, catEsc, value) {
+            const selected = (selections[section] && selections[section][category]) || [];
+            const isSel = selected.indexOf(String(value)) !== -1;
+            const isFav = getFavoriteSet(section, category).has(String(value));
+            const custom = isCustomItem(section, category, value);
+            const valEsc = escArg(value);
+            return `<div class="list-row ${isSel ? 'selected' : ''}" onclick="toggleListSelection('${section}', '${catEsc}', '${valEsc}')">
+                <span>${isSel ? '☑️' : '⬜'}</span>
+                <span>${value}</span>
+                <button type="button" class="fav-star ${isFav ? 'active' : ''}" title="Toggle favorite" onclick="event.stopPropagation(); toggleFavoriteUi('${section}', '${catEsc}', '${valEsc}')">${isFav ? '★' : '☆'}</button>
+                ${custom ? `<button type="button" class="custom-del" title="Delete custom item" onclick="event.stopPropagation(); deleteCustomItemUi('${section}', '${catEsc}', '${valEsc}')">&times;</button>` : ''}
+            </div>`;
+        }
+
+        // Renders (or re-renders) one category's interactive control region:
+        // favorites chips + <select> in dropdown view, checkbox rows in list view.
+        // Honors the category's search filter and the global sort toggle.
+        function renderCategoryControl(section, category) {
+            const wrap = document.getElementById(`control-${section}-${category}`);
+            if (!wrap) return;
+            const catEsc = category.replace(/"/g, '&quot;');
+            const allValues = (((categoriesData[section] || {})[category]) || [])
+                .filter(v => v && !String(v).trim().startsWith('#'));
+            const query = (searchFilters[section + '|' + category] || '').toLowerCase();
+            const ordered = getDisplayValues(section, category, allValues);
+            const visible = query
+                ? ordered.filter(v => String(v).toLowerCase().includes(query))
+                : ordered;
+
+            let html = '';
+            if (viewMode === 'dropdown') {
+                html += renderFavChipsHtml(section, category, catEsc);
+                html += `
+                    <div class="select-wrapper">
+                        <select class="category-select"
+                                id="${section}-${category}"
+                                onchange="handleDropdownChange('${section}', '${catEsc}', this)">
+                            <option value="">-- Add ${formatCategoryName(category)} --</option>
+                            ${visible.map(value => `<option value="${String(value).replace(/"/g, '&quot;')}">${value}</option>`).join('')}
+                        </select>
+                    </div>`;
+                if (query && visible.length === 0) {
+                    html += '<p style="font-size: 0.78rem; color: #9ca3af; margin-top: 4px;">No matches for "' + query.replace(/</g, '&lt;') + '"</p>';
+                }
+            } else {
+                html += `<div class="list-view" id="list-${section}-${category}">` +
+                    (visible.length
+                        ? visible.map(v => listRowHtml(section, category, catEsc, v)).join('')
+                        : '<p style="font-size: 0.8rem; color: #9ca3af; padding: 4px;">No items match.</p>') +
+                    `</div>`;
+            }
+            wrap.innerHTML = html;
+        }
+
+        // List-view row click: toggle the selection, then refresh the control
+        // (add/removeSelection already re-renders tags + prompt + this control)
+        function toggleListSelection(section, category, val) {
+            const current = (selections[section] && selections[section][category]) || [];
+            if (current.indexOf(val) !== -1) {
+                removeSelection(section, category, val);
+            } else {
+                addSelection(section, category, val);
+            }
+        }
+
+        // ⭐ Favorite toggle (list-view star) — server round-trip, then local sync
+        function toggleFavoriteUi(section, category, value) {
+            if (!(typeof google !== 'undefined' && google.script && google.script.run)) {
+                showStatus('Favorites need the Studio sidebar connection.', 'error');
+                return;
+            }
+            google.script.run
+                .withSuccessHandler(function(res) {
+                    if (res && res.success) {
+                        const key = section + '|' + category + '|' + value;
+                        categoriesData.favorites = categoriesData.favorites || [];
+                        const idx = categoriesData.favorites.indexOf(key);
+                        if (res.isFavorite && idx === -1) categoriesData.favorites.push(key);
+                        if (!res.isFavorite && idx !== -1) categoriesData.favorites.splice(idx, 1);
+                        try { localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(categoriesData)); } catch(e){}
+                        renderCategoryControl(section, category);
+                        showStatus(res.message, 'success');
+                    } else {
+                        showStatus('⚠️ ' + (res ? res.message : 'Favorite failed'), 'error');
+                    }
+                })
+                .withFailureHandler(function(err) {
+                    showStatus('Error toggling favorite: ' + err.message, 'error');
+                })
+                .toggleFavorite(section, category, value);
+        }
+
+        // ↻ Re-fetch dashboard data (force refresh) and rebuild, keeping tags.
+        // Used after custom-item / category writes so the UI reflects the tabs.
+        function refreshStudioData(selectAfter) {
+            if (typeof google !== 'undefined' && google.script && google.script.run) {
+                google.script.run
+                    .withSuccessHandler(function(data) {
+                        if (data && data.character) {
+                            categoriesData = data;
+                            // Locally-created categories with no values yet stay visible
+                            Object.keys(pendingCategories).forEach(k => {
+                                const parts = k.split('|');
+                                if (!categoriesData[parts[0]]) categoriesData[parts[0]] = {};
+                                if (!categoriesData[parts[0]][parts[1]]) categoriesData[parts[0]][parts[1]] = [];
+                            });
+                            try { localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(data)); } catch(e){}
+                            renderAllCategories();
+                            renderAllTags();
+                            if (selectAfter) {
+                                addSelection(selectAfter.section, selectAfter.category, selectAfter.value);
+                            }
+                        }
+                    })
+                    .withFailureHandler(function(err) {
+                        showStatus('Refresh error: ' + err.message, 'error');
+                    })
+                    .getDashboardData(true);
+            } else {
+                loadCategoriesFromBackend(false);
+            }
+        }
+
+        // ➕ Custom item submit (per-category input + button)
+        function submitCustomItem(section, category) {
+            const input = document.getElementById(`custom-input-${section}-${category}`);
+            if (!input) return;
+            const value = input.value.trim();
+            if (!value) {
+                showStatus('Type a custom value first!', 'error');
+                return;
+            }
+            if (!(typeof google !== 'undefined' && google.script && google.script.run)) {
+                showStatus('Custom items need the Studio sidebar connection.', 'error');
+                return;
+            }
+            showStatus('⭐ Adding custom item...', 'info');
+            google.script.run
+                .withSuccessHandler(function(res) {
+                    if (res && res.success) {
+                        showStatus('✅ ' + res.message, 'success');
+                        refreshStudioData({ section: section, category: category, value: value });
+                    } else {
+                        showStatus('⚠️ ' + (res ? res.message : 'Could not add item'), 'error');
+                    }
+                })
+                .withFailureHandler(function(err) {
+                    showStatus('Error adding custom item: ' + err.message, 'error');
+                })
+                .addCustomItem(section, category, value);
+        }
+
+        // 🗑️ Custom item delete (list-view ×) — server removes it from ⭐ My Items
+        function deleteCustomItemUi(section, category, value) {
+            if (!(typeof google !== 'undefined' && google.script && google.script.run)) {
+                showStatus('Deleting custom items needs the Studio sidebar connection.', 'error');
+                return;
+            }
+            google.script.run
+                .withSuccessHandler(function(res) {
+                    if (res && res.success) {
+                        showStatus('✅ ' + res.message, 'success');
+                        const current = (selections[section] && selections[section][category]) || [];
+                        if (current.indexOf(value) !== -1) {
+                            removeSelection(section, category, value);
+                        }
+                        refreshStudioData(null);
+                    } else {
+                        showStatus('⚠️ ' + (res ? res.message : 'Could not delete item'), 'error');
+                    }
+                })
+                .withFailureHandler(function(err) {
+                    showStatus('Error deleting custom item: ' + err.message, 'error');
+                })
+                .deleteCustomItem(section, category, value);
+        }
+
+        // ➕ New category (per-section inline input + button) — grows the DB tab + PROMPT_BUILDER
+        // NOTE: window.prompt() is silently blocked inside the Apps Script sidebar
+        // sandbox, so the name comes from an inline input (same pattern as + Custom).
+        function submitNewCategory(section) {
+            const input = document.getElementById(`newcat-input-${section}`);
+            if (!input) return;
+            const name = input.value.trim();
+            if (!name) {
+                showStatus('Type a category name first!', 'error');
+                return;
+            }
+            if (!(typeof google !== 'undefined' && google.script && google.script.run)) {
+                showStatus('New categories need the Studio sidebar connection.', 'error');
+                return;
+            }
+            showStatus('➕ Adding category "' + name.trim() + '"...', 'info');
+            google.script.run
+                .withSuccessHandler(function(res) {
+                    if (res && res.success) {
+                        pendingCategories[section + '|' + name.trim()] = true;
+                        showStatus('✅ ' + res.message + ' Add its first values with + Custom.', 'success');
+                        refreshStudioData(null);
+                    } else {
+                        showStatus('⚠️ ' + (res ? res.message : 'Could not add category'), 'error');
+                    }
+                })
+                .withFailureHandler(function(err) {
+                    showStatus('Error adding category: ' + err.message, 'error');
+                })
+                .addCategory(section, name.trim());
+        }
+
+        let promptMode = 'clean'; // 'clean' | 'card' | 'structured' | 'prefix' | 'prose'
 
         function setPromptMode(mode) {
             promptMode = mode;
-            ['clean', 'card', 'structured', 'prefix'].forEach(m => {
+            ['clean', 'card', 'structured', 'prefix', 'prose'].forEach(m => {
                 const btn = document.getElementById('btn-mode-' + m);
                 if (btn) {
                     if (m === mode) {
@@ -762,45 +1244,57 @@
         }
 
         // 🖼️ Render Individual Category Section
+        // v5.3.0: each category gets a 🔍 search box, a control region (favorites
+        // chips + dropdown, or checkbox list view), its tag cloud, and a + Custom
+        // row; each section ends with a ➕ Add Category button.
         function renderCategorySection(section, icon) {
             const container = document.getElementById(`${section}-categories`);
             const categories = categoriesData[section];
-            
+
             if (!categories || Object.keys(categories).length === 0) {
-                container.innerHTML = '<p style="color: #ef4444;">No categories available for ' + section.toUpperCase() + '</p>';
+                container.innerHTML = '<p style="color: #ef4444;">No categories available for ' + section.toUpperCase() + '</p>' +
+                    `<div class="custom-add-row"><input type="text" id="newcat-input-${section}" placeholder="➕ New category name..."><button type="button" onclick="submitNewCategory('${section}')">+ Category</button></div>`;
                 return;
             }
-            
+
             let html = '';
             for (const [category, values] of Object.entries(categories)) {
                 // Filter out broken formulas (#REF!) and empty strings
                 const cleanValues = (values || []).filter(v => v && !String(v).trim().startsWith('#'));
-                if (cleanValues.length === 0) continue;
+                const hasCustoms = !!(categoriesData.customs && categoriesData.customs[section] && categoriesData.customs[section][category]);
+                // Skip truly empty banks — but keep categories that hold customs or
+                // were just created via + Category (they await their first value)
+                if (cleanValues.length === 0 && !hasCustoms && !pendingCategories[section + '|' + category]) continue;
 
                 const catEsc = category.replace(/"/g, '&quot;');
+                const query = (searchFilters[section + '|' + category] || '').replace(/"/g, '&quot;');
                 html += `
                     <div class="category-group">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                             <label class="category-label" style="margin-bottom: 0;">${icon} ${formatCategoryName(category)}</label>
                             <span class="badge-cat-count" id="count-${section}-${category}" style="font-size: 0.75rem; color: #6366f1; font-weight: 600;"></span>
                         </div>
-                        <div class="select-wrapper">
-                            <select class="category-select" 
-                                    id="${section}-${category}" 
-                                    onchange="handleDropdownChange('${section}', '${catEsc}', this)">
-                                <option value="">-- Add ${formatCategoryName(category)} --</option>
-                                ${cleanValues.map(value => {
-                                    const valEsc = String(value).replace(/"/g, '&quot;');
-                                    return `<option value="${valEsc}">${value}</option>`;
-                                }).join('')}
-                            </select>
-                        </div>
+                        <input type="text" class="cat-search" id="search-${section}-${category}"
+                               placeholder="🔍 Search ${formatCategoryName(category)}..."
+                               value="${query}"
+                               oninput="handleCategorySearch('${section}', '${catEsc}', this.value)">
+                        <div id="control-${section}-${category}"></div>
                         <div class="tag-cloud" id="tags-${section}-${category}"></div>
+                        <div class="custom-add-row">
+                            <input type="text" id="custom-input-${section}-${category}" placeholder="➕ Custom ${formatCategoryName(category)} value...">
+                            <button type="button" onclick="submitCustomItem('${section}', '${catEsc}')">+ Custom</button>
+                        </div>
                     </div>
                 `;
             }
-            
+
+            html += `<div class="custom-add-row"><input type="text" id="newcat-input-${section}" placeholder="➕ New category name..."><button type="button" onclick="submitNewCategory('${section}')">+ Category</button></div>`;
             container.innerHTML = html;
+
+            // Fill each category's interactive control (dropdown or list view)
+            for (const category of Object.keys(categories)) {
+                renderCategoryControl(section, category);
+            }
         }
 
         // 🎯 Handle Selection Changes (Multi-Select Tag Management)
@@ -822,8 +1316,9 @@
                 selections[section][category].push(val);
                 stats[`${section}Selections`]++;
             }
-            
+
             renderCategoryTags(section, category);
+            renderCategoryControl(section, category); // v5.3.0: sync list rows / fav chips
             updateSelectionCounters();
             updateStats();
             generatePrompt(true); // ⚡ Immediate reactive composition!
@@ -840,8 +1335,9 @@
                 }
                 if (stats[`${section}Selections`] > 0) stats[`${section}Selections`]--;
             }
-            
+
             renderCategoryTags(section, category);
+            renderCategoryControl(section, category); // v5.3.0: sync list rows / fav chips
             updateSelectionCounters();
             updateStats();
             generatePrompt(true);
@@ -911,11 +1407,25 @@
             return tokens;
         }
 
-        // 🎨 Generate Prompt (Supports Clean, Debt Dispute Card, Structured, and Prefix Modes)
+        // 🎨 Generate Prompt (Clean, Debt Dispute Card, Structured, Prefix, and Prose Modes)
+        // v5.3.0: all parts are deduped (first occurrence wins) before ANY mode
+        // builds its output, and the character counter always measures the clean
+        // prompt — never card labels, section chrome, or the prefix.
         function generatePrompt(isAuto) {
-            const characterParts = getSectionTokens(selections.character);
-            const sceneParts = getSectionTokens(selections.scene);
-            const cameraParts = getSectionTokens(selections.camera);
+            const dedupeParts = arr => {
+                const seen = new Set();
+                const out = [];
+                arr.forEach(v => {
+                    if (!seen.has(v)) {
+                        seen.add(v);
+                        out.push(v);
+                    }
+                });
+                return out;
+            };
+            const characterParts = dedupeParts(getSectionTokens(selections.character));
+            const sceneParts = dedupeParts(getSectionTokens(selections.scene));
+            const cameraParts = dedupeParts(getSectionTokens(selections.camera));
             const totalCount = characterParts.length + sceneParts.length + cameraParts.length;
             const display = document.getElementById('prompt-display');
             
@@ -927,7 +1437,8 @@
             }
             
             let prompt = '';
-            const allParts = [].concat(characterParts, sceneParts, cameraParts);
+            const allParts = dedupeParts([].concat(characterParts, sceneParts, cameraParts));
+            const cleanText = allParts.join(', ');
             
             if (promptMode === 'clean') {
                 prompt = allParts.join(', ');
@@ -944,10 +1455,18 @@
                 if (cameraParts.length > 0) prompt += '📸 Camera: ' + cameraParts.join(', ') + '.';
             } else if (promptMode === 'prefix') {
                 prompt = 'GENERATE AN IMAGE: ' + allParts.join(', ');
+            } else if (promptMode === 'prose') {
+                // 📖 Prose (v5.3.0): mirrors server generateProseFormat — empty
+                // sections omitted; a leading section never opens with "and"
+                const clauses = [];
+                if (characterParts.length > 0) clauses.push('With the 👤 CHARACTER DESIGN of: ' + characterParts.join(', '));
+                if (sceneParts.length > 0) clauses.push((clauses.length ? 'and the 🎬 SCENE SETTINGS as: ' : 'With the 🎬 SCENE SETTINGS as: ') + sceneParts.join(', '));
+                if (cameraParts.length > 0) clauses.push((clauses.length ? 'featuring the 📸 CAMERA & COMPOSITION CONCEPT of: ' : 'With the 📸 CAMERA & COMPOSITION CONCEPT of: ') + cameraParts.join(', '));
+                prompt = 'GENERATE AN IMAGE: ' + clauses.join(' ');
             }
-            
+
             display.textContent = prompt.trim();
-            updateCharCountIndicators(prompt.trim());
+            updateCharCountIndicators(cleanText);
             if (!isAuto) {
                 stats.totalPrompts++;
                 updateStats();

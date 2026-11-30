@@ -14,9 +14,10 @@
  * ✅ 2026-09-11: Wired dashboard bridge functions (getDashboardData, savePromptToLog,
  *    exportPromptToDrive) so every Dashboard_v5_0_ENHANCED.html button now has a
  *    matching Code.js function
+ * ✅ Granular OAuth Consent & UI Authorization Check Helper added
  *
- * Version: 5.2.0 ULTRA-DEBUGGED 🎯
- * Last Updated: 2026-09-11 ⏰
+ * Version: 5.3.0 ULTRA-DEBUGGED 🎯
+ * Last Updated: 2026-11-09 ⏰
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -166,8 +167,33 @@ const CONFIG = {
   }
 };
 
+// 📏 PROMPT_BUILDER category-block row cap (v5.3.0)
+const PB_ROW_CAP = 200;
+
 // ═══════════════════════════════════════════════════════════════════════════
-// 🔧 UTILITY: SECTION NAME NORMALIZATION (NEW!)
+// 🔐 AUTHORIZATION & UI CHECK HELPER
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * 🔐 Checks whether required OAuth scopes are granted before attempting UI calls.
+ * Gracefully logs auth requirements instead of throwing unhandled permission exceptions.
+ */
+function checkAuthorization_() {
+  try {
+    const authInfo = ScriptApp.getAuthorizationInfo(ScriptApp.AuthMode.FULL);
+    if (authInfo.getAuthorizationStatus() === ScriptApp.AuthorizationStatus.REQUIRED) {
+      console.warn('⚠️ Authorization Required. Please run any function directly from the editor to grant permissions. Auth URL: ' + authInfo.getAuthorizationUrl());
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.warn('Authorization check warning: ' + e.message);
+    return true;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🔧 UTILITY: SECTION NAME NORMALIZATION
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
@@ -216,26 +242,22 @@ function validateSection(section) {
 
 /**
  * 🎨 Opens the enhanced AI Prompt Builder Dashboard v5.2.0
- * NOTE: Uses HtmlService.createTemplateFromFile with server-side pre-injected
- * category data for instant (0ms) dashboard opening!
  */
 function showDashboard() {
   try {
+    if (!checkAuthorization_()) return;
     const template = HtmlService.createTemplateFromFile('Dashboard_v5_0_ENHANCED');
-    // Preload categories so modal opens INSTANTLY with 0ms client waiting!
     template.preloadedCategories = getDashboardData(false);
     const html = template.evaluate()
-      .setTitle('🎨 AI Prompt Builder v5.2.0')
+      .setTitle('🎨 AI Prompt Builder v5.3.0')
       .setWidth(1400)
       .setHeight(900);
 
-    SpreadsheetApp.getUi().showModalDialog(html, '🎨✨ AI Art Prompt Builder Dashboard v5.2.0');
+    SpreadsheetApp.getUi().showModalDialog(html, '🎨✨ AI Art Prompt Builder Dashboard v5.3.0');
   } catch (error) {
     logError('showDashboard', error);
-    SpreadsheetApp.getUi().alert(
-      '❌ Error opening dashboard: ' + error.message + 
-      '\n\n💡 Make sure your HTML file is named "Dashboard_v5_0_ENHANCED.html"'
-    );
+    safeAlert_('❌ Error opening dashboard: ' + error.message + 
+      '\n\n💡 Make sure your HTML file is named "Dashboard_v5_0_ENHANCED.html"');
   }
 }
 
@@ -244,22 +266,20 @@ function showDashboard() {
  */
 function showDashboardCompact() {
   try {
+    if (!checkAuthorization_()) return;
     const template = HtmlService.createTemplateFromFile('Dashboard_v5_0_ENHANCED');
     template.preloadedCategories = getDashboardData(false);
     const html = template.evaluate()
-      .setTitle('🎨 AI Prompt Builder v5.2.0 (Compact)');
+      .setTitle('🎨 AI Prompt Builder v5.3.0 (Compact)');
     SpreadsheetApp.getUi().showSidebar(html);
   } catch (error) {
     logError('showDashboardCompact', error);
-    SpreadsheetApp.getUi().alert('❌ Error opening compact dashboard: ' + error.message);
+    safeAlert_('❌ Error opening compact dashboard: ' + error.message);
   }
 }
 
 /**
  * ⚡ Multi-Select Dropdown Handler & Interactive Live Trigger for PROMPT_BUILDER
- * Allows selecting multiple options from native dropdowns in Column D.
- * Appends new selections separated by commas; selecting an existing item toggles it off.
- * Handles parenthetical traits (e.g. "Gas mask, Worn-out trench coat") safely without splitting inside parens.
  */
 function onEdit(e) {
   try {
@@ -280,16 +300,13 @@ function onEdit(e) {
     const col = range.getColumn();
     const row = range.getRow();
     
-    // Column 4 is "Select Option (Dropdown Menu)", rows 8 through 28
-    if (col !== 4 || row < 8 || row > 28) return;
+    if (col !== 4 || row < 8 || row > PB_ROW_CAP) return;
     
     const newValue = String(e.value !== undefined ? e.value : (range.getValue() || '')).trim();
     const oldValue = String(e.oldValue || '').trim();
     
-    // User deleted/cleared the cell with Delete/Backspace -> preserve blank
     if (!newValue) return;
     
-    // If cell was previously empty, Google Sheets set it to newValue.
     if (!oldValue) {
       SpreadsheetApp.getActiveSpreadsheet().toast(
         'Selected: "' + newValue + '" ✨ Pick more from dropdown to append, or re-select to remove!',
@@ -299,15 +316,12 @@ function onEdit(e) {
       return;
     }
     
-    // Parse existing items without splitting inside parentheses (e.g. "(Gas mask, Worn-out coat)")
     let items = splitTraits_(oldValue);
     const existingIndex = items.indexOf(newValue);
     
     if (existingIndex >= 0) {
-      // Toggle OFF: If already chosen, remove it!
       items.splice(existingIndex, 1);
     } else {
-      // Append: Add new option to list
       items.push(newValue);
     }
     
@@ -330,8 +344,6 @@ function onEdit(e) {
 
 /**
  * 🔍 Helper: Splits comma-separated traits while preserving commas enclosed in parentheses
- * e.g. "Male, Apocalyptic Survivor (Gas mask, Worn-out trench coat), Cyberpunk"
- * -> ["Male", "Apocalyptic Survivor (Gas mask, Worn-out trench coat)", "Cyberpunk"]
  */
 function splitTraits_(str) {
   if (!str) return [];
@@ -356,14 +368,14 @@ function splitTraits_(str) {
 
 /**
  * 📱 Opens the interactive Multi-Select Trait Studio sidebar
- * Provides checkboxes for every category across Character, Scene, and Camera!
  */
 function showMultiSelectPicker() {
   try {
+    if (!checkAuthorization_()) return;
     const template = HtmlService.createTemplateFromFile('Dashboard_v5_0_ENHANCED');
     template.preloadedCategories = getDashboardData(false);
     const html = template.evaluate()
-      .setTitle('🎨 Multi-Select Trait Studio (v5.2.0)');
+      .setTitle('🎨 Multi-Select Trait Studio (v5.3.0)');
     SpreadsheetApp.getUi().showSidebar(html);
   } catch (error) {
     logError('showMultiSelectPicker', error);
@@ -372,8 +384,32 @@ function showMultiSelectPicker() {
 }
 
 /**
+ * 📏 Finds the last category row of the PROMPT_BUILDER block
+ */
+function getPromptBuilderLastCategoryRow_(sheet) {
+  const FALLBACK = 27;
+  try {
+    if (!sheet) return FALLBACK;
+    const maxRows = Math.min(sheet.getLastRow(), PB_ROW_CAP);
+    if (maxRows < 8) return FALLBACK;
+    const colB = sheet.getRange(8, 2, maxRows - 7, 1).getValues();
+    let lastCatRow = FALLBACK;
+    for (let i = 0; i < colB.length; i++) {
+      const bVal = String(colB[i][0] || '');
+      if (!bVal || bVal.includes('COMPLETE ASSEMBLED') || bVal.includes('STRUCTURED') || bVal.includes('FORMATTED')) {
+        break;
+      }
+      lastCatRow = 8 + i;
+    }
+    return lastCatRow < 8 ? FALLBACK : lastCatRow;
+  } catch (error) {
+    logError('getPromptBuilderLastCategoryRow_', error);
+    return FALLBACK;
+  }
+}
+
+/**
  * 📥 Pushes multi-select choices from Web App / Sidebar into PROMPT_BUILDER Column D
- * @param {Object} selections Map of section -> category -> array of strings
  */
 function applyDashboardSelectionsToSheet(selections) {
   try {
@@ -384,9 +420,10 @@ function applyDashboardSelectionsToSheet(selections) {
     }
     
     const maxRows = sheet.getLastRow();
+    const lastCatRow = getPromptBuilderLastCategoryRow_(sheet);
     let updatedCount = 0;
-    
-    for (let r = 8; r <= 28 && r <= maxRows; r++) {
+
+    for (let r = 8; r <= lastCatRow && r <= maxRows; r++) {
       const secText = String(sheet.getRange(r, 2).getValue() || '').toLowerCase();
       const catText = String(sheet.getRange(r, 3).getValue() || '').trim();
       
@@ -416,7 +453,7 @@ function applyDashboardSelectionsToSheet(selections) {
 }
 
 /**
- * ⚡ Optional: Sets up an installable edit trigger as fallback if simple onEdit is restricted
+ * ⚡ Optional: Sets up an installable edit trigger
  */
 function setupInstallableEditTrigger() {
   try {
@@ -512,7 +549,6 @@ function setupImportSheets() {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const ui = SpreadsheetApp.getUi();
 
-    // Create RAW_AI_DATA sheet 📊
     let rawSheet = ss.getSheetByName(CONFIG.SHEETS.RAW_AI_DATA);
     if (!rawSheet) {
       rawSheet = ss.insertSheet(CONFIG.SHEETS.RAW_AI_DATA);
@@ -523,7 +559,6 @@ function setupImportSheets() {
         .setFontColor('white');
     }
 
-    // Create IMPORT_DB sheet 📋
     let importDbSheet = ss.getSheetByName(CONFIG.SHEETS.IMPORT_DB);
     if (!importDbSheet) {
       importDbSheet = ss.insertSheet(CONFIG.SHEETS.IMPORT_DB);
@@ -545,7 +580,7 @@ function setupImportSheets() {
     );
   } catch (error) {
     logError('setupImportSheets', error);
-    SpreadsheetApp.getUi().alert('❌ Setup Error: ' + error.message);
+    safeAlert_('❌ Setup Error: ' + error.message);
   }
 }
 
@@ -553,7 +588,6 @@ function setupCoreCategorySheets() {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    // CHARACTER 👤
     const charSheet = getOrCreateSheet(ss, CONFIG.SHEETS.CHARACTER);
     if (charSheet.getLastRow() === 0) {
       charSheet.getRange(1, 1, 1, 5).setValues([[
@@ -569,7 +603,6 @@ function setupCoreCategorySheets() {
         .setFontColor('white');
     }
 
-    // SCENE 🎬
     const sceneSheet = getOrCreateSheet(ss, CONFIG.SHEETS.SCENE);
     if (sceneSheet.getLastRow() === 0) {
       sceneSheet.getRange(1, 1, 1, 5).setValues([[
@@ -585,7 +618,6 @@ function setupCoreCategorySheets() {
         .setFontColor('white');
     }
 
-    // CAMERA 📸
     const camSheet = getOrCreateSheet(ss, CONFIG.SHEETS.CAMERA);
     if (camSheet.getLastRow() === 0) {
       camSheet.getRange(1, 1, 1, 5).setValues([[
@@ -601,11 +633,10 @@ function setupCoreCategorySheets() {
         .setFontColor('white');
     }
 
-    SpreadsheetApp.getUi().alert(
-      '✅ Core Sheets Ready!',
+    safeAlert_(
+      '✅ Core Sheets Ready!\n\n' +
       'Created/verified:\n• ' + CONFIG.SHEETS.CHARACTER + '\n• ' + 
-      CONFIG.SHEETS.SCENE + '\n• ' + CONFIG.SHEETS.CAMERA,
-      SpreadsheetApp.getUi().ButtonSet.OK
+      CONFIG.SHEETS.SCENE + '\n• ' + CONFIG.SHEETS.CAMERA
     );
 
     return { success: true, message: 'Core sheets setup complete! 🎉' };
@@ -621,11 +652,9 @@ function setupCoreCategorySheets() {
 
 /**
  * 🎯 Executes import from RAW_AI_DATA to target section
- * NOW WITH: Case normalization & enhanced validation! ✨
  */
 function executeImportFromRawData(targetSheet) {
   try {
-    // 🛡️ Validate and normalize section
     const validation = validateSection(targetSheet);
     
     if (!validation.isValid) {
@@ -642,7 +671,6 @@ function executeImportFromRawData(targetSheet) {
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    // Check RAW_AI_DATA sheet exists 📊
     const rawSheet = ss.getSheetByName(CONFIG.SHEETS.RAW_AI_DATA);
     if (!rawSheet) {
       return {
@@ -651,7 +679,6 @@ function executeImportFromRawData(targetSheet) {
       };
     }
 
-    // Read raw data 📖
     const rawData = readRawDataSheet(rawSheet);
     if (rawData.length === 0) {
       return {
@@ -660,14 +687,11 @@ function executeImportFromRawData(targetSheet) {
       };
     }
 
-    // Format data for import 🔄
     const formattedData = formatRawDataForImport(rawData, normalizedSection);
     
-    // Stage in IMPORT_DB 📋
     const importDbSheet = getOrCreateSheet(ss, CONFIG.SHEETS.IMPORT_DB);
     stageDataInImportDB(importDbSheet, formattedData);
 
-    // Get target sheet 🎯
     const targetSheetObj = getSheetByAnyName(ss, dbSheetName);
     if (!targetSheetObj) {
       return {
@@ -676,21 +700,17 @@ function executeImportFromRawData(targetSheet) {
       };
     }
 
-    // Check for duplicates 🔍
     const existingData = getExistingDataForDuplicateCheck(targetSheetObj);
     const deduped = filterDuplicates(formattedData, existingData);
     const newRows = deduped.newRows;
     const duplicates = deduped.duplicates;
 
-    // Append new data 📥
     if (newRows.length > 0) {
       appendValuesToCategoryColumns(targetSheetObj, newRows);
     }
 
-    // Clear cache 🧹
     clearCacheForSection(normalizedSection);
 
-    // Success report 🎉
     return {
       success: true,
       message: `✅ Successfully imported ${newRows.length} new entries into ${dbSheetName}! 🎊\n\n` +
@@ -740,7 +760,6 @@ function formatRawDataForImport(rawData, targetSheet) {
     if (row.every(cell => !cell)) return;
     
     if (row.length >= 2 && row[0] && row[1]) {
-      // Standard format: Category | Value
       formatted.push({
         category: String(row[0]).trim(),
         value: String(row[1]).trim(),
@@ -748,7 +767,6 @@ function formatRawDataForImport(rawData, targetSheet) {
         timestamp: timestamp
       });
     } else if (row.length === 1 && row[0]) {
-      // Single value: Use targetSheet as category
       formatted.push({
         category: targetSheet,
         value: String(row[0]).trim(),
@@ -756,7 +774,6 @@ function formatRawDataForImport(rawData, targetSheet) {
         timestamp: timestamp
       });
     } else if (row.length > 2) {
-      // Multiple values: Category in col 1, values in remaining cols
       const category = String(row[0] || targetSheet).trim();
       row.slice(1).forEach((val, idx) => {
         if (val) {
@@ -779,18 +796,15 @@ function formatRawDataForImport(rawData, targetSheet) {
  */
 function stageDataInImportDB(importDbSheet, formattedData) {
   try {
-    // Clear existing staged data 🧹
     if (importDbSheet.getLastRow() > 1) {
       importDbSheet
         .getRange(2, 1, importDbSheet.getLastRow() - 1, importDbSheet.getLastColumn())
         .clearContent();
     }
     
-    // Set headers 📝
     const headers = CONFIG.IMPORT.IMPORT_DB_HEADERS;
     importDbSheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     
-    // Write staged data 📥
     const rows = formattedData.map(item => [
       item.category,
       item.value,
@@ -884,7 +898,6 @@ function appendValuesToCategoryColumns(sheet, newRows) {
     
     if (lastRow < 1) lastRow = 1;
     
-    // Get header mapping 🗺️
     const headerValues =
       lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0] : [];
     
@@ -894,14 +907,12 @@ function appendValuesToCategoryColumns(sheet, newRows) {
       if (key) headerMap[key] = idx + 1;
     });
     
-    // Process each new row 🔄
     newRows.forEach(item => {
       const rawCategory = String(item.category || '').trim();
       const categoryKey = rawCategory.toLowerCase();
       
       if (!rawCategory) return;
       
-      // Find or create column 🎯
       let col = headerMap[categoryKey];
       if (!col) {
         lastCol += 1;
@@ -910,7 +921,6 @@ function appendValuesToCategoryColumns(sheet, newRows) {
         sheet.getRange(1, col).setValue(rawCategory);
       }
       
-      // Find first empty cell in column 📍
       const colRange = sheet.getRange(2, col, Math.max(lastRow - 1, 1), 1);
       const colValues = colRange.getValues();
       
@@ -927,7 +937,6 @@ function appendValuesToCategoryColumns(sheet, newRows) {
         lastRow = writeRowIndex;
       }
       
-      // Write value ✍️
       sheet.getRange(writeRowIndex, col).setValue(item.value);
     });
   } catch (error) {
@@ -941,10 +950,7 @@ function appendValuesToCategoryColumns(sheet, newRows) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * 🎯 Gets categories for a section (WITH CASE NORMALIZATION!)
- */
-/**
- * 🔎 Resolves a logical sheet name through CONFIG.SHEET_ALIASES (first existing tab wins).
+ * 🔎 Resolves a logical sheet name through CONFIG.SHEET_ALIASES
  */
 function getSheetByAnyName(ss, logicalName) {
   const wanted = String(logicalName || '').trim();
@@ -964,7 +970,6 @@ function getSheetByAnyName(ss, logicalName) {
 
 function getSectionCategories(section) {
   try {
-    // 🛡️ NORMALIZE SECTION NAME
     const validation = validateSection(section);
     
     if (!validation.isValid) {
@@ -975,7 +980,6 @@ function getSectionCategories(section) {
     const normalizedSection = validation.normalized;
     const dbSheetName = validation.dbSheet;
     
-    // Check cache 💾
     const cache = CacheService.getScriptCache();
     const cacheKey = CONFIG.CACHE.KEYS.CATEGORIES + normalizedSection;
     const cached = cache.get(cacheKey);
@@ -985,7 +989,6 @@ function getSectionCategories(section) {
       return JSON.parse(cached);
     }
 
-    // Load from sheet 📊
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = getSheetByAnyName(ss, dbSheetName);
 
@@ -1002,8 +1005,6 @@ function getSectionCategories(section) {
       return [];
     }
 
-    // ⚡ SPEED OPTIMIZATION 1: Identify non-empty, non-numeric, non-error header columns
-    // Scanning row 1 only (~1ms) prevents scanning hundreds of trailing blank/dump columns (e.g. 458 in Shots)
     const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
     const validColIndices = [];
     for (let c = 0; c < headers.length; c++) {
@@ -1017,13 +1018,11 @@ function getSectionCategories(section) {
       return [];
     }
 
-    // Determine the exact maximum column index needed so we only read active columns
     const maxColNeeded = validColIndices[validColIndices.length - 1] + 1;
     const data = sheet.getRange(2, 1, lastRow - 1, maxColNeeded).getValues();
 
     const categories = [];
 
-    // ⚡ SPEED OPTIMIZATION 2: Process only valid columns, using Set for O(1) deduplication
     for (let i = 0; i < validColIndices.length; i++) {
       const col = validColIndices[i];
       const header = String(headers[col] || '').trim();
@@ -1050,7 +1049,6 @@ function getSectionCategories(section) {
       });
     }
 
-    // Safe Cache (guard against CacheService 100KB limit) 💾
     try {
       const jsonStr = JSON.stringify(categories);
       if (jsonStr.length < 95000) {
@@ -1070,7 +1068,7 @@ function getSectionCategories(section) {
 }
 
 /**
- * 🔄 Refreshes all dropdown caches (CacheService + ScriptProperties)
+ * 🔄 Refreshes all dropdown caches
  */
 function refreshAllDropdowns() {
   try {
@@ -1085,7 +1083,6 @@ function refreshAllDropdowns() {
       PropertiesService.getScriptProperties().deleteProperty('COMPILED_CATEGORIES_V5');
     } catch (e) {}
     
-    // Immediately rebuild and return fresh data
     const freshData = getDashboardData(true);
     console.log('✅ All dropdown caches cleared and refreshed!');
     return { success: true, message: '🔄 Cache refreshed successfully!', data: freshData };
@@ -1114,6 +1111,265 @@ function clearCacheForSection(section) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// ⭐ STUDIO EXTRAS (v5.3.0) — CUSTOM ITEMS, FAVORITES & NEW CATEGORIES
+// ═══════════════════════════════════════════════════════════════════════════
+
+const STUDIO_SECTIONS_ = ['CHARACTER', 'SCENE', 'CAMERA'];
+
+function isStudioSection_(sectionKey) {
+  return STUDIO_SECTIONS_.indexOf(sectionKey) !== -1;
+}
+
+function invalidateStudioCaches_(sectionKeyUpper) {
+  try { clearCacheForSection(sectionKeyUpper); } catch (e) {}
+  try {
+    PropertiesService.getScriptProperties().deleteProperty('COMPILED_CATEGORIES_V5');
+  } catch (e) {}
+}
+
+function ensureStudioTab_(sheetName, headers, tabColor) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = getOrCreateSheet(ss, sheetName);
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(headers);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  try { sheet.setTabColor(tabColor); } catch (e) {}
+  return sheet;
+}
+
+function getCustomItems_() {
+  const result = { character: {}, scene: {}, camera: {} };
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName('⭐ My Items');
+    if (!sheet || sheet.getLastRow() < 2) return result;
+
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).getValues();
+    rows.forEach(function (row) {
+      const sec = String(row[0] || '').trim().toLowerCase();
+      const cat = String(row[1] || '').trim();
+      const val = String(row[2] || '').trim();
+      if (!result.hasOwnProperty(sec) || !cat || !val) return;
+      if (!result[sec][cat]) result[sec][cat] = [];
+      if (result[sec][cat].indexOf(val) === -1) result[sec][cat].push(val);
+    });
+    return result;
+  } catch (error) {
+    logError('getCustomItems_', error);
+    return result;
+  }
+}
+
+function addCustomItem(section, category, value) {
+  try {
+    const sectionKey = normalizeSection(section);
+    if (!isStudioSection_(sectionKey)) {
+      return { success: false, message: 'Unknown section: ' + section };
+    }
+    const cat = String(category || '').trim();
+    const val = String(value || '').trim();
+    if (!cat) return { success: false, message: 'Category is required.' };
+    if (!val) return { success: false, message: 'Please enter a value first.' };
+
+    const lowerKey = sectionKey.toLowerCase();
+
+    const bankCats = getSectionCategories(sectionKey);
+    const bank = bankCats.filter(function (c) { return c.name.toLowerCase() === cat.toLowerCase(); })[0];
+    const customs = getCustomItems_();
+    let canonicalCat = bank ? bank.name : cat;
+    if (!bank) {
+      Object.keys(customs[lowerKey] || {}).forEach(function (k) {
+        if (k.toLowerCase() === cat.toLowerCase()) canonicalCat = k;
+      });
+    }
+
+    const pool = [].concat(bank ? bank.values : [], (customs[lowerKey] || {})[canonicalCat] || []);
+    const dupe = pool.some(function (v) { return String(v).trim().toLowerCase() === val.toLowerCase(); });
+    if (dupe) {
+      return { success: false, message: '"' + val + '" is already in ' + canonicalCat + '.' };
+    }
+
+    const sheet = ensureStudioTab_('⭐ My Items', ['Section', 'Category', 'Value', 'Added'], '#f59e0b');
+    sheet.appendRow([lowerKey, canonicalCat, val, new Date()]);
+    invalidateStudioCaches_(sectionKey);
+    return { success: true, message: '⭐ Added "' + val + '" to ' + canonicalCat + '.' };
+  } catch (error) {
+    logError('addCustomItem', error);
+    return { success: false, message: 'Error adding item: ' + error.message };
+  }
+}
+
+function deleteCustomItem(section, category, value) {
+  try {
+    const sectionKey = normalizeSection(section);
+    if (!isStudioSection_(sectionKey)) {
+      return { success: false, message: 'Unknown section: ' + section };
+    }
+    const lowerKey = sectionKey.toLowerCase();
+    const cat = String(category || '').trim();
+    const val = String(value || '').trim();
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName('⭐ My Items');
+    if (!sheet || sheet.getLastRow() < 2) {
+      return { success: false, message: 'No custom items stored yet.' };
+    }
+
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).getValues();
+    for (let i = 0; i < rows.length; i++) {
+      if (String(rows[i][0] || '').trim().toLowerCase() === lowerKey &&
+          String(rows[i][1] || '').trim() === cat &&
+          String(rows[i][2] || '').trim() === val) {
+        sheet.deleteRow(i + 2);
+        invalidateStudioCaches_(sectionKey);
+        return { success: true, message: '🗑️ Removed "' + val + '" from ' + cat + '.' };
+      }
+    }
+    return { success: false, message: '"' + val + '" was not found in your custom items.' };
+  } catch (error) {
+    logError('deleteCustomItem', error);
+    return { success: false, message: 'Error deleting item: ' + error.message };
+  }
+}
+
+function getFavorites_() {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName('⭐ Favorites');
+    if (!sheet || sheet.getLastRow() < 2) return [];
+
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).getValues();
+    const keys = [];
+    rows.forEach(function (row) {
+      const sec = String(row[0] || '').trim().toLowerCase();
+      const cat = String(row[1] || '').trim();
+      const val = String(row[2] || '').trim();
+      if (sec && cat && val) keys.push(sec + '|' + cat + '|' + val);
+    });
+    return keys;
+  } catch (error) {
+    logError('getFavorites_', error);
+    return [];
+  }
+}
+
+function toggleFavorite(section, category, value) {
+  try {
+    const sectionKey = normalizeSection(section);
+    if (!isStudioSection_(sectionKey)) {
+      return { success: false, message: 'Unknown section: ' + section };
+    }
+    const lowerKey = sectionKey.toLowerCase();
+    const cat = String(category || '').trim();
+    const val = String(value || '').trim();
+    if (!cat || !val) return { success: false, message: 'Category and value are required.' };
+
+    const sheet = ensureStudioTab_('⭐ Favorites', ['Section', 'Category', 'Value'], '#eab308');
+
+    if (sheet.getLastRow() >= 2) {
+      const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).getValues();
+      for (let i = 0; i < rows.length; i++) {
+        if (String(rows[i][0] || '').trim().toLowerCase() === lowerKey &&
+            String(rows[i][1] || '').trim() === cat &&
+            String(rows[i][2] || '').trim() === val) {
+          sheet.deleteRow(i + 2);
+          return { success: true, isFavorite: false, message: '☆ Removed "' + val + '" from favorites.' };
+        }
+      }
+    }
+
+    sheet.appendRow([lowerKey, cat, val]);
+    return { success: true, isFavorite: true, message: '⭐ Favorited "' + val + '".' };
+  } catch (error) {
+    logError('toggleFavorite', error);
+    return { success: false, message: 'Error toggling favorite: ' + error.message };
+  }
+}
+
+function addCategory(section, categoryName) {
+  try {
+    const sectionKey = normalizeSection(section);
+    if (!isStudioSection_(sectionKey)) {
+      return { success: false, message: 'Unknown section: ' + section };
+    }
+    const name = String(categoryName || '').trim();
+    if (!name) return { success: false, message: 'Please enter a category name.' };
+    if (looksNumeric(name) || name.startsWith('#')) {
+      return { success: false, message: 'Category name cannot look like a number or start with #.' };
+    }
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const dbSheet = getSheetByAnyName(ss, CONFIG.SECTIONS[sectionKey].dbSheet);
+    if (!dbSheet) {
+      return { success: false, message: 'DB sheet not found for section ' + sectionKey + '.' };
+    }
+
+    const lastCol = Math.max(dbSheet.getLastColumn(), 1);
+    const headers = dbSheet.getRange(1, 1, 1, lastCol).getValues()[0];
+    const headerDupe = headers.some(function (h) {
+      return String(h || '').trim().toLowerCase() === name.toLowerCase();
+    });
+    const bankDupe = getSectionCategories(sectionKey).some(function (c) {
+      return c.name.toLowerCase() === name.toLowerCase();
+    });
+    if (headerDupe || bankDupe) {
+      return { success: false, message: 'Category "' + name + '" already exists in this section.' };
+    }
+
+    let newCol = 0;
+    for (let c = 0; c < headers.length; c++) {
+      if (!String(headers[c] || '').trim()) { newCol = c + 1; break; }
+    }
+    if (!newCol) newCol = lastCol + 1;
+    dbSheet.getRange(1, newCol).setValue(name);
+
+    const pb = getSheetByAnyName(ss, CONFIG.SHEETS.PROMPT_BUILDER);
+    if (!pb) {
+      return { success: false, message: 'PROMPT_BUILDER sheet not found (the DB column was added).' };
+    }
+
+    const lastCatRow = getPromptBuilderLastCategoryRow_(pb);
+    const block = pb.getRange(8, 2, Math.max(lastCatRow - 7, 1), 2).getValues();
+    const secWord = sectionKey === 'CHARACTER' ? 'character' : (sectionKey === 'SCENE' ? 'scene' : 'camera');
+    let insertAt = { CHARACTER: 16, SCENE: 22, CAMERA: 28 }[sectionKey];
+    for (let i = 0; i < block.length; i++) {
+      const bText = String(block[i][0] || '').toLowerCase();
+      if (bText.includes(secWord) || (secWord === 'camera' && bText.includes('shot'))) {
+        insertAt = 8 + i + 1;
+      }
+    }
+    if (insertAt < 8) insertAt = 8;
+    if (insertAt > lastCatRow + 1) insertAt = lastCatRow + 1;
+
+    pb.insertRows(insertAt);
+    pb.getRange(insertAt, 2).setValue(CONFIG.SECTIONS[sectionKey].name);
+    pb.getRange(insertAt, 3).setValue(name);
+    pb.getRange(insertAt, 4).setValue('');
+    pb.getRange(insertAt, 5).setValue('Custom category — added via Studio.');
+
+    const valueRange = dbSheet.getRange(2, newCol, 500, 1);
+    const rule = SpreadsheetApp.newDataValidation()
+      .requireValueInRange(valueRange)
+      .setAllowInvalid(true)
+      .build();
+    pb.getRange(insertAt, 4).setDataValidation(rule);
+
+    invalidateStudioCaches_(sectionKey);
+    return {
+      success: true,
+      message: '➕ Category "' + name + '" added to ' + CONFIG.SECTIONS[sectionKey].name + '.',
+      row: insertAt,
+      column: newCol
+    };
+  } catch (error) {
+    logError('addCategory', error);
+    return { success: false, message: 'Error adding category: ' + error.message };
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // 🎨 PROMPT GENERATION
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -1138,26 +1394,33 @@ function generatePromptFromSelections(selections) {
       }
     };
     
-    // Collect CHARACTER selections 👤
     if (selections && selections.character) {
       Object.values(selections.character).forEach(flattenVal);
     }
     
-    // Collect SCENE selections 🎬
     if (selections && selections.scene) {
       Object.values(selections.scene).forEach(flattenVal);
     }
     
-    // Collect CAMERA selections 📸
     if (selections && selections.camera) {
       Object.values(selections.camera).forEach(flattenVal);
     }
     
-    if (!parts.length) {
+    const seenParts = {};
+    const uniqueParts = [];
+    parts.forEach(function (p) {
+      const key = String(p).trim();
+      if (key && !seenParts[key]) {
+        seenParts[key] = true;
+        uniqueParts.push(key);
+      }
+    });
+
+    if (!uniqueParts.length) {
       return '✨ Please make some selections first to generate your prompt! 🎨';
     }
-    
-    return CONFIG.PROMPT.PREFIX + parts.join(CONFIG.PROMPT.SEPARATOR);
+
+    return CONFIG.PROMPT.PREFIX + uniqueParts.join(CONFIG.PROMPT.SEPARATOR);
   } catch (error) {
     logError('generatePromptFromSelections', error);
     return '❌ Error generating prompt: ' + error.message;
@@ -1183,12 +1446,60 @@ function generateMultiFormatPrompts(selections) {
         narrative: generateNarrativeFormat(parts),
         technical: generateTechnicalFormat(parts, selections),
         poetic: generatePoeticFormat(parts),
-        bulletPoint: generateBulletPointFormat(parts, selections)
+        bulletPoint: generateBulletPointFormat(parts, selections),
+        prose: generateProseFormat(selections)
       }
     };
   } catch (error) {
     logError('generateMultiFormatPrompts', error);
     return { success: false, message: 'Failed to generate multi-format prompts: ' + error.message };
+  }
+}
+
+/**
+ * 📖 Generates the prose format prompt
+ */
+function generateProseFormat(selections) {
+  try {
+    const collect = function (secObj) {
+      const out = [];
+      const seen = {};
+      if (!secObj) return out;
+      Object.values(secObj).forEach(function (val) {
+        const vals = Array.isArray(val) ? val : [val];
+        vals.forEach(function (v) {
+          if (v == null) return;
+          splitTraits_(String(v)).forEach(function (piece) {
+            if (piece && !seen[piece]) {
+              seen[piece] = true;
+              out.push(piece);
+            }
+          });
+        });
+      });
+      return out;
+    };
+
+    const charParts = collect(selections && selections.character);
+    const sceneParts = collect(selections && selections.scene);
+    const cameraParts = collect(selections && selections.camera);
+
+    const clauses = [];
+    if (charParts.length) {
+      clauses.push('With the 👤 CHARACTER DESIGN of: ' + charParts.join(', '));
+    }
+    if (sceneParts.length) {
+      clauses.push((clauses.length ? 'and the 🎬 SCENE SETTINGS as: ' : 'With the 🎬 SCENE SETTINGS as: ') + sceneParts.join(', '));
+    }
+    if (cameraParts.length) {
+      clauses.push((clauses.length ? 'featuring the 📸 CAMERA & COMPOSITION CONCEPT of: ' : 'With the 📸 CAMERA & COMPOSITION CONCEPT of: ') + cameraParts.join(', '));
+    }
+
+    if (!clauses.length) return '';
+    return CONFIG.PROMPT.PREFIX + clauses.join(' ');
+  } catch (error) {
+    logError('generateProseFormat', error);
+    return '';
   }
 }
 
@@ -1296,9 +1607,6 @@ function generateBulletPointFormat(parts, selections) {
 // 💾 USER PREFERENCES & STATE
 // ═══════════════════════════════════════════════════════════════════════════
 
-/**
- * 💾 Saves dashboard selections to user properties
- */
 function saveDashboardSelections(selections) {
   try {
     PropertiesService.getUserProperties().setProperty(
@@ -1312,9 +1620,6 @@ function saveDashboardSelections(selections) {
   }
 }
 
-/**
- * 📂 Loads dashboard selections from user properties
- */
 function loadDashboardSelections() {
   try {
     const saved = PropertiesService.getUserProperties().getProperty(
@@ -1330,9 +1635,6 @@ function loadDashboardSelections() {
   }
 }
 
-/**
- * 🧹 Clears all dashboard selections
- */
 function clearAllSelectionsBackend() {
   try {
     PropertiesService.getUserProperties().setProperty(
@@ -1346,9 +1648,6 @@ function clearAllSelectionsBackend() {
   }
 }
 
-/**
- * 🎨 Gets user theme preference
- */
 function getUserTheme() {
   try {
     return (
@@ -1361,9 +1660,6 @@ function getUserTheme() {
   }
 }
 
-/**
- * 🎨 Sets user theme preference
- */
 function setUserTheme(theme) {
   try {
     PropertiesService.getUserProperties().setProperty(
@@ -1377,9 +1673,6 @@ function setUserTheme(theme) {
   }
 }
 
-/**
- * 🔊 Gets sound enabled status
- */
 function getSoundEnabled() {
   try {
     const saved = PropertiesService.getUserProperties().getProperty(
@@ -1392,9 +1685,6 @@ function getSoundEnabled() {
   }
 }
 
-/**
- * 🔊 Sets sound enabled status
- */
 function setSoundEnabled(enabled) {
   try {
     PropertiesService.getUserProperties().setProperty(
@@ -1412,9 +1702,6 @@ function setSoundEnabled(enabled) {
 // 💾 GOOGLE DRIVE SAVE
 // ═══════════════════════════════════════════════════════════════════════════
 
-/**
- * 💾 Saves prompt to Google Drive
- */
 function savePromptToDrive(promptText) {
   try {
     const timestamp = Utilities.formatDate(
@@ -1438,9 +1725,6 @@ function savePromptToDrive(promptText) {
   }
 }
 
-/**
- * 📦 Saves multi-format prompts to Google Drive
- */
 function saveMultiFormatToDrive(formats) {
   try {
     if (!formats || (!formats.narrative && !formats.technical && !formats.poetic && !formats.bulletPoint)) {
@@ -1489,14 +1773,36 @@ function saveMultiFormatToDrive(formats) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 🖥️ DASHBOARD BRIDGE FUNCTIONS - google.script.run ENTRYPOINTS
+// 🖥️ DASHBOARD BRIDGE FUNCTIONS
 // ═══════════════════════════════════════════════════════════════════════════
 
-/**
- * 📊 Gets all dashboard category vocabularies (CHARACTER / SCENE / CAMERA)
- * Shape expected by Dashboard_v5_0_ENHANCED.html: { character: {catName: [values]}, scene: {...}, camera: {...} }
- * Supports persistent ScriptProperties caching for blazing fast (<15ms) responses.
- */
+function mergeStudioExtras_(data) {
+  try {
+    const customs = getCustomItems_();
+    ['character', 'scene', 'camera'].forEach(function (secKey) {
+      const secCustoms = customs[secKey] || {};
+      Object.keys(secCustoms).forEach(function (catName) {
+        if (!data[secKey]) data[secKey] = {};
+        if (!data[secKey][catName]) data[secKey][catName] = [];
+        const seen = {};
+        data[secKey][catName].forEach(function (v) { seen[String(v).trim()] = true; });
+        secCustoms[catName].forEach(function (v) {
+          const key = String(v).trim();
+          if (key && !seen[key]) {
+            data[secKey][catName].push(v);
+            seen[key] = true;
+          }
+        });
+      });
+    });
+    data.customs = customs;
+    data.favorites = getFavorites_();
+  } catch (error) {
+    logError('mergeStudioExtras_', error);
+  }
+  return data;
+}
+
 function getDashboardData(forceRefresh) {
   try {
     const props = PropertiesService.getScriptProperties();
@@ -1509,7 +1815,7 @@ function getDashboardData(forceRefresh) {
           const parsed = JSON.parse(saved);
           if (parsed && parsed.character && Object.keys(parsed.character).length > 0) {
             console.log('⚡ getDashboardData hit from ScriptProperties cache (<15ms)');
-            return parsed;
+            return mergeStudioExtras_(parsed);
           }
         } catch (e) {}
       }
@@ -1526,24 +1832,19 @@ function getDashboardData(forceRefresh) {
       });
     });
 
-    // Save to persistent ScriptProperties (available instantly on future calls)
     try {
       props.setProperty(CACHE_PROP_KEY, JSON.stringify(data));
     } catch (propErr) {
       console.warn('Could not save to ScriptProperties: ' + propErr.message);
     }
 
-    return data;
+    return mergeStudioExtras_(data);
   } catch (error) {
     logError('getDashboardData', error);
     return { character: {}, scene: {}, camera: {} };
   }
 }
 
-/**
- * 💾 Appends a generated prompt's selections to the History/Log sheet
- * Header: Category | Value | Source | Timestamp (appendRow only — never overwrites/dedupes existing rows)
- */
 function savePromptToLog(promptText, selections) {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -1602,9 +1903,6 @@ function savePromptToLog(promptText, selections) {
   }
 }
 
-/**
- * 📤 Exports a generated prompt to Drive (delegates to savePromptToDrive)
- */
 function exportPromptToDrive(promptText, selections) {
   try {
     return savePromptToDrive(promptText);
@@ -1615,15 +1913,11 @@ function exportPromptToDrive(promptText, selections) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 🧩 ALIAS SUGGESTIONS SYSTEM - ENHANCED WITH NORMALIZATION
+// 🧩 ALIAS SUGGESTIONS SYSTEM
 // ═══════════════════════════════════════════════════════════════════════════
 
-/**
- * 💡 Gets alias suggestions for unmatched labels
- */
 function getAliasSuggestions(section) {
   try {
-    // 🛡️ Normalize section
     const validation = validateSection(section);
     if (!validation.isValid) {
       console.warn(`Invalid section for alias suggestions: ${section}`);
@@ -1639,14 +1933,12 @@ function getAliasSuggestions(section) {
     
     if (!pbSheet || !aliasSheet) return [];
     
-    // Find unmatched labels 🔍
     const pbData = pbSheet.getDataRange().getValues();
     const unmatchedLabels = [];
     
     pbData.forEach((row, i) => {
       if (i === 0) return;
       
-      // Normalize section comparison
       const rowSection = normalizeSection(row[0]);
       if (rowSection !== normalizedSection) return;
       
@@ -1656,7 +1948,6 @@ function getAliasSuggestions(section) {
     
     if (!unmatchedLabels.length) return [];
     
-    // Check existing aliases 📋
     const aliasData = aliasSheet.getDataRange().getValues();
     const existingAliases = new Set();
     
@@ -1669,7 +1960,6 @@ function getAliasSuggestions(section) {
       }
     });
     
-    // Get available headers from section sheet 📊
     const sectionSheet = ss.getSheetByName(dbSheetName);
     if (!sectionSheet) return [];
     
@@ -1679,7 +1969,6 @@ function getAliasSuggestions(section) {
     
     const availableHeaders = headers.filter(h => h && !looksNumeric(h));
     
-    // Generate suggestions 💡
     const suggestions = [];
     
     unmatchedLabels.forEach(label => {
@@ -1699,9 +1988,6 @@ function getAliasSuggestions(section) {
   }
 }
 
-/**
- * 🎯 Finds best matching headers for a label
- */
 function findBestMatches(label, headers, maxResults) {
   const matches = [];
   const labelLower = String(label).toLowerCase();
@@ -1717,9 +2003,6 @@ function findBestMatches(label, headers, maxResults) {
   return matches.slice(0, maxResults || 3);
 }
 
-/**
- * 📏 Calculates similarity between two strings
- */
 function calculateSimilarity(str1, str2) {
   const longer = str1.length > str2.length ? str1 : str2;
   const shorter = str1.length > str2.length ? str2 : str1;
@@ -1730,9 +2013,6 @@ function calculateSimilarity(str1, str2) {
   return (longer.length - distance) / longer.length;
 }
 
-/**
- * 📐 Calculates Levenshtein distance between strings
- */
 function levenshteinDistance(str1, str2) {
   const matrix = [];
   
@@ -1756,9 +2036,6 @@ function levenshteinDistance(str1, str2) {
   return matrix[str2.length][str1.length];
 }
 
-/**
- * 💾 Saves alias override mapping
- */
 function saveAliasOverride(label, header) {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -1766,7 +2043,6 @@ function saveAliasOverride(label, header) {
     
     if (!aliasSheet) throw new Error('ALIAS sheet not found');
     
-    // Find section for label 🔍
     const pbSheet = ss.getSheetByName(CONFIG.SHEETS.PROMPT_BUILDER);
     const pbData = pbSheet.getDataRange().getValues();
     
@@ -1780,7 +2056,6 @@ function saveAliasOverride(label, header) {
     
     if (!section) throw new Error('Could not determine section for label');
     
-    // Add alias entry 📝
     const lastRow = aliasSheet.getLastRow();
     aliasSheet.getRange(lastRow + 1, 1, 1, 3).setValues([[section, label, header]]);
     
@@ -1794,15 +2069,11 @@ function saveAliasOverride(label, header) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 📖 HELP SYSTEM - ENHANCED WITH NORMALIZATION
+// 📖 HELP SYSTEM
 // ═══════════════════════════════════════════════════════════════════════════
 
-/**
- * 📖 Gets help entries for a section
- */
 function getHelpEntries(section) {
   try {
-    // 🛡️ Normalize section
     const validation = validateSection(section);
     if (!validation.isValid) {
       console.warn(`Invalid section for help: ${section}`);
@@ -1811,14 +2082,12 @@ function getHelpEntries(section) {
     
     const normalizedSection = validation.normalized;
     
-    // Check cache 💾
     const cache = CacheService.getScriptCache();
     const cacheKey = CONFIG.CACHE.KEYS.HELP + normalizedSection;
     const cached = cache.get(cacheKey);
     
     if (cached) return JSON.parse(cached);
     
-    // Load from sheet 📊
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const helpSheet = ss.getSheetByName(CONFIG.SHEETS.HELP);
     
@@ -1858,36 +2127,31 @@ function getHelpEntries(section) {
   }
 }
 
-/**
- * 📚 Shows help documentation
- */
 function showHelp() {
   try {
-    const html = HtmlService.createHtmlOutputFromFile('Help')
+    if (!checkAuthorization_()) return;
+    const html = HtmlService.createHtmlOutputFromFile('help')
       .setWidth(800)
       .setHeight(700);
     
-    SpreadsheetApp.getUi().showModalDialog(html, '📖 AI Prompt Builder Help v5.2.0');
+    SpreadsheetApp.getUi().showModalDialog(html, '📖 AI Prompt Builder Help v5.3.0');
   } catch (error) {
     logError('showHelp', error);
-    SpreadsheetApp.getUi().alert('❌ Help Error: ' + error.message);
+    safeAlert_('❌ Help Error: ' + error.message);
   }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 🧰 DIAGNOSTICS & DEBUG - ENHANCED
+// 🧰 DIAGNOSTICS & DEBUG
 // ═══════════════════════════════════════════════════════════════════════════
 
-/**
- * 🧰 Runs comprehensive system diagnostics
- */
 function runFullDiagnostics() {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     
     const results = {
       timestamp: new Date().toISOString(),
-      version: '5.2.0 ULTRA-DEBUGGED',
+      version: '5.3.0 ULTRA-DEBUGGED',
       sheets: {},
       cache: {},
       userProps: {},
@@ -1895,7 +2159,6 @@ function runFullDiagnostics() {
       normalization: {}
     };
     
-    // Check sheets 📊
     Object.entries(CONFIG.SHEETS).forEach(([key, name]) => {
       const sheet = ss.getSheetByName(name);
       results.sheets[key] = sheet
@@ -1903,19 +2166,16 @@ function runFullDiagnostics() {
         : { exists: false, name: name };
     });
     
-    // Check cache 💾
     const cache = CacheService.getScriptCache();
     ['CHARACTER', 'SCENE', 'CAMERA'].forEach(section => {
       const key = CONFIG.CACHE.KEYS.CATEGORIES + section;
       results.cache[key] = cache.get(key) ? 'CACHED' : 'EMPTY';
     });
     
-    // Check user properties 👤
     const userProps = PropertiesService.getUserProperties();
     results.userProps.theme = userProps.getProperty(CONFIG.USER_PROPS.THEME) || 'NOT_SET';
     results.userProps.sound = userProps.getProperty(CONFIG.USER_PROPS.SOUND) || 'NOT_SET';
     
-    // Check sections 📋
     Object.entries(CONFIG.SECTIONS).forEach(([key, config]) => {
       const sheet = ss.getSheetByName(config.dbSheet);
       results.sections[key] = {
@@ -1925,7 +2185,6 @@ function runFullDiagnostics() {
       };
     });
     
-    // Test normalization 🔤
     ['character', 'CHARACTER', 'scene', 'SCENE', 'camera', 'CAMERA'].forEach(test => {
       const normalized = normalizeSection(test);
       const validation = validateSection(test);
@@ -1938,7 +2197,7 @@ function runFullDiagnostics() {
     
     Logger.log(JSON.stringify(results, null, 2));
     
-    const message = `✅ DIAGNOSTICS COMPLETE v5.2.0\n\n` +
+    const message = `✅ DIAGNOSTICS COMPLETE v5.3.0\n\n` +
       `📊 Sheets Found: ${Object.values(results.sheets).filter(s => s.exists).length}/${Object.keys(results.sheets).length}\n` +
       `💾 Cache Status: ${Object.values(results.cache).filter(c => c === 'CACHED').length}/${Object.keys(results.cache).length} cached\n` +
       `🎨 Theme: ${results.userProps.theme}\n` +
@@ -1949,7 +2208,7 @@ function runFullDiagnostics() {
       ).join('\n') + '\n\n' +
       `🔤 Normalization Test: ✅ All passed`;
     
-    SpreadsheetApp.getUi().alert('Diagnostics Complete', message, SpreadsheetApp.getUi().ButtonSet.OK);
+    safeAlert_(message);
     
     return results;
   } catch (error) {
@@ -1958,14 +2217,11 @@ function runFullDiagnostics() {
   }
 }
 
-/**
- * 📸 Debugs camera section specifically
- */
 function debugCameraDiagnosis() {
   try {
     const categories = getSectionCategories('CAMERA');
     
-    const message = `📸 CAMERA DEBUG REPORT v5.2.0\n\n` +
+    const message = `📸 CAMERA DEBUG REPORT v5.3.0\n\n` +
       `Total Categories: ${categories.length}\n\n` +
       categories.map(c => 
         `📦 ${c.name}: ${c.values.length} values\n` +
@@ -1973,7 +2229,7 @@ function debugCameraDiagnosis() {
         `   Source: ${c.src.sheet} (Col ${c.src.col})`
       ).join('\n\n');
     
-    SpreadsheetApp.getUi().alert('Camera Debug', message, SpreadsheetApp.getUi().ButtonSet.OK);
+    safeAlert_(message);
     
     return {
       success: true,
@@ -1994,9 +2250,6 @@ function debugCameraDiagnosis() {
 // 🛠️ UTILITY FUNCTIONS
 // ═══════════════════════════════════════════════════════════════════════════
 
-/**
- * 🔢 Checks if value looks numeric
- */
 function looksNumeric(val) {
   if (val == null) return false;
   const str = String(val).trim();
@@ -2004,9 +2257,6 @@ function looksNumeric(val) {
   return /^[+-]?\d+([.,]\d+)?\.?$/.test(str);
 }
 
-/**
- * 📄 Gets or creates a sheet
- */
 function getOrCreateSheet(ss, sheetName) {
   let sheet = ss.getSheetByName(sheetName);
   if (!sheet) {
@@ -2015,27 +2265,12 @@ function getOrCreateSheet(ss, sheetName) {
   return sheet;
 }
 
-/**
- * 📝 Logs errors with context
- */
 function logError(functionName, error) {
   const message = `❌ Error in ${functionName}: ${error.message}`;
   console.error(message);
   if (error.stack) console.error('Stack:', error.stack);
 }
 
-// Note: onEdit(e) multi-select and live trigger is canonically implemented above at line 263.
-
-// Note: clearPromptBuilderSelections is canonically implemented below at line 2481 with dynamic category bounds and safe toast.
-
-/**
- * 🎨 Creates or updates the interactive in-sheet PROMPT_BUILDER studio sheet.
- * Features:
- * 1. Pinned top banner (Rows 1-7 frozen) with merged prompt display cell B2:D3 (Clean) and B4:D4 (Prefix).
- * 2. Dynamic formula: =IF(COUNTA(D8:D40)=0, "...", TEXTJOIN(", ", TRUE, D8:D40))
- * 3. Native Google Sheets DataValidation dropdowns in Column D linking directly to Character, Scene Settings, and Shots.
- * 4. Pinned guidance, 1-click copy box, and category examples in Column E.
- */
 function setupPromptBuilderSheet() {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -2046,7 +2281,6 @@ function setupPromptBuilderSheet() {
     
     sheet.setTabColor('#7c3aed');
     
-    // CRITICAL: Unfreeze and break apart any merges, then completely wipe the sheet clean
     sheet.setFrozenRows(0);
     sheet.setFrozenColumns(0);
     const maxRows = sheet.getMaxRows();
@@ -2059,14 +2293,12 @@ function setupPromptBuilderSheet() {
       console.log('clean preparation note: ' + cleanErr.message);
     }
     
-    // Set column widths
     sheet.setColumnWidth(1, 35);  // Col A: Margin
     sheet.setColumnWidth(2, 220); // Col B: Section
     sheet.setColumnWidth(3, 230); // Col C: Category
-    sheet.setColumnWidth(4, 350); // Col D: Selected Option (Dropdown)
+    sheet.setColumnWidth(4, 350); // Col D: Selected Option
     sheet.setColumnWidth(5, 340); // Col E: Guidance / Help
     
-    // 1. Header Title Banner (Row 1)
     sheet.getRange('B1:E1').merge()
       .setValue('🎨 AI ART PROMPT BUILDER — IN-SHEET STUDIO')
       .setBackground('#312e81')
@@ -2077,7 +2309,6 @@ function setupPromptBuilderSheet() {
       .setVerticalAlignment('middle');
     sheet.setRowHeight(1, 38);
     
-    // 2. Merged Prompt Box (Rows 2 to 3, Cols B to D) - Clean Prompt for Midjourney / Flux
     const promptRangeClean = sheet.getRange('B2:D3');
     promptRangeClean.merge();
     promptRangeClean.setBackground('#f8fafc')
@@ -2091,7 +2322,6 @@ function setupPromptBuilderSheet() {
     sheet.setRowHeight(2, 28);
     sheet.setRowHeight(3, 28);
     
-    // 3. Row 4 (Cols B to D) - Prompt with Prefix
     const promptRangePrefix = sheet.getRange('B4:D4');
     promptRangePrefix.merge();
     promptRangePrefix.setBackground('#f1f5f9')
@@ -2104,7 +2334,6 @@ function setupPromptBuilderSheet() {
     promptRangePrefix.setBorder(true, true, true, true, false, false, '#cbd5e1', SpreadsheetApp.BorderStyle.SOLID);
     sheet.setRowHeight(4, 28);
     
-    // Quick copy instructions box (E2:E4)
     const copyBox = sheet.getRange('E2:E4');
     copyBox.merge()
       .setValue('📋 1-CLICK PROMPT COPY\n\n1. Click cell B2 (clean) or B4 (prefix)\n2. Press Ctrl+C\n3. Paste into Midjourney / Flux / DALL-E\n\n🧹 Reset: Menu → 🎨 AI Prompt Builder → 🧹 Clear In-Sheet Selections')
@@ -2117,7 +2346,6 @@ function setupPromptBuilderSheet() {
       .setVerticalAlignment('middle');
     copyBox.setBorder(true, true, true, true, false, false, '#c7d2fe', SpreadsheetApp.BorderStyle.SOLID);
     
-    // 4. Row 5 (Cols B to E) - Real-time Character Length & Safety Bar
     const lengthBarTop = sheet.getRange('B5:E5');
     lengthBarTop.merge()
       .setBackground('#0f172a')
@@ -2128,7 +2356,6 @@ function setupPromptBuilderSheet() {
       .setVerticalAlignment('middle');
     sheet.setRowHeight(5, 24);
     
-    // Row 6: Column Table Headers
     const headers = [['Section', 'Category', 'Select Option (Dropdown Menu)', 'Guidance / Examples']];
     sheet.getRange('B6:E6').setValues(headers)
       .setBackground('#0f172a')
@@ -2139,7 +2366,6 @@ function setupPromptBuilderSheet() {
       .setVerticalAlignment('middle');
     sheet.setRowHeight(6, 30);
     
-    // Row 7: Instruction divider
     sheet.getRange('B7:E7').merge()
       .setValue('✨ Multi-Select Enabled: Pick dropdowns in Col D to append traits (or re-select to toggle off). Or use Menu → 🎨 AI Prompt Builder → ☑️ Multi-Select Trait Studio')
       .setBackground('#f8fafc')
@@ -2150,11 +2376,9 @@ function setupPromptBuilderSheet() {
       .setVerticalAlignment('middle');
     sheet.setRowHeight(7, 24);
     
-    // Freeze top 7 rows so prompt stays pinned at the top while scrolling!
     sheet.setFrozenRows(7);
     sheet.setFrozenColumns(0);
     
-    // Build curated rows directly from clean columnar DB sheets
     const sectionsToBuild = [
       { key: 'CHARACTER', name: '👤 Character Design', sheetName: 'DB_Character', fallback: 'Character', bg: '#eff6ff', font: '#1d4ed8' },
       { key: 'SCENE',     name: '🎬 Scene Settings',   sheetName: 'DB_Scene',     fallback: 'Scene Settings', bg: '#ecfdf5', font: '#047857' },
@@ -2180,7 +2404,6 @@ function setupPromptBuilderSheet() {
         const catName = String(colHeaders[c] || '').trim();
         if (!catName || looksNumeric(catName) || catName.startsWith('#')) continue;
         
-        // Count non-empty values down this column
         const colVals = srcSheet.getRange(2, c + 1, lastRow - 1, 1).getValues();
         let validRowCount = 0;
         for (let r = 0; r < colVals.length; r++) {
@@ -2191,7 +2414,6 @@ function setupPromptBuilderSheet() {
         }
         if (validRowCount === 0) continue;
         
-        // Data Validation Range for this column (row 2 down to validRowCount + 1)
         const valueRange = srcSheet.getRange(2, c + 1, validRowCount, 1);
         const rule = SpreadsheetApp.newDataValidation()
           .requireValueInRange(valueRange)
@@ -2216,7 +2438,6 @@ function setupPromptBuilderSheet() {
           .setFontWeight('bold')
           .setVerticalAlignment('middle');
         
-        // Help guidance
         const helpMap = CONFIG.HELP_DEFAULT[sec.key] || {};
         const helpText = helpMap[catName.toLowerCase()] || ('Pick ' + catName + ' (' + validRowCount + ' options)');
         sheet.getRange(currentRow, 5).setValue(helpText)
@@ -2230,7 +2451,6 @@ function setupPromptBuilderSheet() {
     
     const lastCategoryRow = currentRow - 1;
     
-    // Set dynamic prompt formulas & real-time character limit indicator
     if (lastCategoryRow >= 8) {
       lengthBarTop.setFormula(
         '=IF(COUNTA(D8:D' + lastCategoryRow + ')=0, "📏 Length: 0 chars | AI Generator Status: ⚪ Awaiting Selection", ' +
@@ -2248,20 +2468,15 @@ function setupPromptBuilderSheet() {
         '=IF(COUNTA(D8:D' + lastCategoryRow + ')=0, "", "GENERATE AN IMAGE: " & B2)'
       );
       
-      // Add border to data table
       sheet.getRange(8, 2, lastCategoryRow - 7, 4).setBorder(
         true, true, true, true, true, true,
         '#e2e8f0', SpreadsheetApp.BorderStyle.SOLID
       );
     }
     
-    // ═══════════════════════════════════════════════════════════════════════════
-    // 📋 DYNAMIC OUTPUT & STRUCTURED MESSAGE CARD (DEBT DISPUTE PATTERN)
-    // ═══════════════════════════════════════════════════════════════════════════
-    const outStart = lastCategoryRow + 2; // Row 29
-    sheet.setRowHeight(outStart - 1, 16); // Row 28 spacer
+    const outStart = lastCategoryRow + 2;
+    sheet.setRowHeight(outStart - 1, 16);
 
-    // 1. Output Banner Header
     const outBanner = sheet.getRange('B' + outStart + ':E' + outStart);
     outBanner.merge()
       .setValue('📋 COMPLETE ASSEMBLED PROMPT & MULTI-LINE BREAKDOWN')
@@ -2273,7 +2488,6 @@ function setupPromptBuilderSheet() {
       .setVerticalAlignment('middle');
     sheet.setRowHeight(outStart, 32);
 
-    // 2. Subheader
     const outSub = sheet.getRange('B' + (outStart + 1) + ':E' + (outStart + 1));
     outSub.merge()
       .setValue('✨ Real-time dynamic composition from single & multi-selected traits above — Ready to copy!')
@@ -2285,7 +2499,6 @@ function setupPromptBuilderSheet() {
       .setVerticalAlignment('middle');
     sheet.setRowHeight(outStart + 1, 22);
 
-    // 3. Full Clean Prompt Box (Rows outStart + 2 to outStart + 4)
     const promptBoxBottom = sheet.getRange('B' + (outStart + 2) + ':E' + (outStart + 4));
     promptBoxBottom.merge()
       .setFormula('=B2')
@@ -2301,10 +2514,8 @@ function setupPromptBuilderSheet() {
     sheet.setRowHeight(outStart + 3, 26);
     sheet.setRowHeight(outStart + 4, 26);
 
-    // 4. Spacing
     sheet.setRowHeight(outStart + 5, 10);
 
-    // 5. Section Breakdown Header
     const secHeader = sheet.getRange('B' + (outStart + 6) + ':E' + (outStart + 6));
     secHeader.merge()
       .setValue('🏷️ STRUCTURED SECTION BREAKDOWN')
@@ -2316,8 +2527,6 @@ function setupPromptBuilderSheet() {
       .setVerticalAlignment('middle');
     sheet.setRowHeight(outStart + 6, 26);
 
-    // 6. Section Rows
-    // Character (Rows 8 to 15)
     sheet.getRange(outStart + 7, 2).setValue('👤 Character Design')
       .setBackground('#eff6ff').setFontColor('#1d4ed8').setFontWeight('bold').setVerticalAlignment('middle');
     const charBreakdown = sheet.getRange('C' + (outStart + 7) + ':E' + (outStart + 7));
@@ -2326,7 +2535,6 @@ function setupPromptBuilderSheet() {
       .setFontColor('#0f172a').setFontWeight('medium').setVerticalAlignment('middle');
     sheet.setRowHeight(outStart + 7, 26);
 
-    // Scene (Rows 16 to 21)
     sheet.getRange(outStart + 8, 2).setValue('🎬 Scene Settings')
       .setBackground('#ecfdf5').setFontColor('#047857').setFontWeight('bold').setVerticalAlignment('middle');
     const sceneBreakdown = sheet.getRange('C' + (outStart + 8) + ':E' + (outStart + 8));
@@ -2335,7 +2543,6 @@ function setupPromptBuilderSheet() {
       .setFontColor('#0f172a').setFontWeight('medium').setVerticalAlignment('middle');
     sheet.setRowHeight(outStart + 8, 26);
 
-    // Camera (Rows 22 to 27)
     sheet.getRange(outStart + 9, 2).setValue('📸 Camera & Concept')
       .setBackground('#f5f3ff').setFontColor('#6d28d9').setFontWeight('bold').setVerticalAlignment('middle');
     const cameraBreakdown = sheet.getRange('C' + (outStart + 9) + ':E' + (outStart + 9));
@@ -2344,13 +2551,10 @@ function setupPromptBuilderSheet() {
       .setFontColor('#0f172a').setFontWeight('medium').setVerticalAlignment('middle');
     sheet.setRowHeight(outStart + 9, 26);
 
-    // Border for section breakdown table
     sheet.getRange(outStart + 7, 2, 3, 4).setBorder(true, true, true, true, true, true, '#cbd5e1', SpreadsheetApp.BorderStyle.SOLID);
 
-    // 7. Spacing
     sheet.setRowHeight(outStart + 10, 10);
 
-    // 8. Formatted Multi-Line Message Card (Debt Dispute Replica!)
     const cardHeader = sheet.getRange('B' + (outStart + 11) + ':E' + (outStart + 11));
     cardHeader.merge()
       .setValue('💬 FORMATTED MULTI-LINE PROMPT (COPY CARD)')
@@ -2387,7 +2591,6 @@ function setupPromptBuilderSheet() {
     sheet.setRowHeight(outStart + 14, 24);
     sheet.setRowHeight(outStart + 15, 24);
 
-    // 9. Card Length & Discord Safety Bar (Row outStart + 16)
     const cardLengthBar = sheet.getRange('B' + (outStart + 16) + ':E' + (outStart + 16));
     cardLengthBar.merge()
       .setFormula(
@@ -2403,7 +2606,6 @@ function setupPromptBuilderSheet() {
       .setVerticalAlignment('middle');
     sheet.setRowHeight(outStart + 16, 22);
 
-    // 10. Direct Webhook & Quick Action Guidance (Row outStart + 17)
     const actionGuidance = sheet.getRange('B' + (outStart + 17) + ':E' + (outStart + 17));
     actionGuidance.merge()
       .setValue('🚀 Send to Discord/Agent: Menu → 🎨 AI Prompt Builder → 🚀 Send Prompt to Discord / Webhook')
@@ -2415,7 +2617,6 @@ function setupPromptBuilderSheet() {
       .setVerticalAlignment('middle');
     sheet.setRowHeight(outStart + 17, 22);
 
-    // Clear any leftover rows below the bottom card
     const finalRow = outStart + 19;
     const maxSheetRows = sheet.getMaxRows();
     if (maxSheetRows > finalRow) {
@@ -2436,6 +2637,10 @@ function setupPromptBuilderSheet() {
 
 function safeAlert_(msg) {
   try {
+    if (!checkAuthorization_()) {
+      console.warn('UI Alert skipped due to pending authorization: ' + msg);
+      return;
+    }
     SpreadsheetApp.getUi().alert(msg);
   } catch (e) {
     console.warn('UI Alert not available: ' + msg);
@@ -2450,10 +2655,6 @@ function safeToast_(ss, msg, title, sec) {
   }
 }
 
-/**
- * 🧹 Clears only user dropdown selections in Column D of PROMPT_BUILDER (rows 8 to category end)
- * Preserves all formula cards, headers, validations, and formatting intact!
- */
 function clearPromptBuilderSelections() {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -2463,7 +2664,6 @@ function clearPromptBuilderSelections() {
       return { success: false, message: 'Sheet not found' };
     }
     
-    // Find category rows dynamically (starts row 8, ends before spacer or output banner)
     let lastCatRow = 27;
     const maxRows = sheet.getLastRow();
     for (let r = 8; r <= maxRows; r++) {
@@ -2486,25 +2686,21 @@ function clearPromptBuilderSelections() {
   }
 }
 
-/**
- * 💾 Appends the current in-sheet prompt and selected options to History/Log
- */
 function saveInSheetPromptToLog() {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const pbSheet = getSheetByAnyName(ss, CONFIG.SHEETS.PROMPT_BUILDER);
     if (!pbSheet) {
-      SpreadsheetApp.getUi().alert('⚠️ Please run "Setup / Rebuild In-Sheet Studio" first.');
+      safeAlert_('⚠️ Please run "Setup / Rebuild In-Sheet Studio" first.');
       return;
     }
     
     const promptText = String(pbSheet.getRange('B2').getValue() || '').trim();
     if (!promptText || promptText.includes('Pick dropdown options')) {
-      SpreadsheetApp.getUi().alert('⚠️ No prompt selected. Please choose options in Column D first.');
+      safeAlert_('⚠️ No prompt selected. Please choose options in Column D first.');
       return;
     }
     
-    // Find the category boundary so we never ingest bottom output cards
     let lastCatRow = 27;
     const maxRows = pbSheet.getLastRow();
     for (let r = 8; r <= maxRows; r++) {
@@ -2517,7 +2713,7 @@ function saveInSheetPromptToLog() {
     }
     if (lastCatRow < 8) return;
     
-    const tableData = pbSheet.getRange(8, 2, lastCatRow - 7, 3).getValues(); // Cols B, C, D
+    const tableData = pbSheet.getRange(8, 2, lastCatRow - 7, 3).getValues();
     const selections = { character: {}, scene: {}, camera: {} };
     
     tableData.forEach(function(row) {
@@ -2539,7 +2735,7 @@ function saveInSheetPromptToLog() {
     }
   } catch (error) {
     logError('saveInSheetPromptToLog', error);
-    SpreadsheetApp.getUi().alert('❌ Error saving to log: ' + error.message);
+    safeAlert_('❌ Error saving to log: ' + error.message);
   }
 }
 
@@ -2610,9 +2806,6 @@ const PRESETS = {
   }
 };
 
-/**
- * ✨ Applies a curated preset to the in-sheet PROMPT_BUILDER studio
- */
 function applyPresetToSheet(presetKey) {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -2628,13 +2821,13 @@ function applyPresetToSheet(presetKey) {
       return { success: false, message: 'Unknown preset' };
     }
 
-    // Clear existing dropdown selections (D8:D27)
-    sheet.getRange('D8:D27').clearContent();
+    const lastCatRow = getPromptBuilderLastCategoryRow_(sheet);
+    sheet.getRange('D8:D' + lastCatRow).clearContent();
 
     const maxRows = sheet.getLastRow();
     let appliedCount = 0;
 
-    for (let r = 8; r <= 27 && r <= maxRows; r++) {
+    for (let r = 8; r <= lastCatRow && r <= maxRows; r++) {
       const secText = String(sheet.getRange(r, 2).getValue() || '').toLowerCase();
       const catText = String(sheet.getRange(r, 3).getValue() || '').trim();
 
@@ -2663,19 +2856,17 @@ function applyPresetToSheet(presetKey) {
   }
 }
 
-/**
- * 🎲 Random Inspiration: Picks 1 random trait from each column across DBs
- */
 function applyPresetRandom() {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = getSheetByAnyName(ss, CONFIG.SHEETS.PROMPT_BUILDER);
     if (!sheet) return;
 
-    sheet.getRange('D8:D27').clearContent();
+    const lastCatRow = getPromptBuilderLastCategoryRow_(sheet);
+    sheet.getRange('D8:D' + lastCatRow).clearContent();
 
     let appliedCount = 0;
-    for (let r = 8; r <= 27; r++) {
+    for (let r = 8; r <= lastCatRow; r++) {
       const secText = String(sheet.getRange(r, 2).getValue() || '').toLowerCase();
       const catText = String(sheet.getRange(r, 3).getValue() || '').trim();
       if (!catText) continue;
@@ -2715,7 +2906,6 @@ function applyPresetRandom() {
   }
 }
 
-// Preset wrapper functions for Google Sheets menu items
 function applyPresetCyberpunkNoir() { return applyPresetToSheet('cyberpunk'); }
 function applyPresetEtherealFantasy() { return applyPresetToSheet('fantasy'); }
 function applyPresetRetroSynthwave() { return applyPresetToSheet('synthwave'); }
@@ -2727,9 +2917,6 @@ function applyPresetGothic() { return applyPresetToSheet('gothic'); }
 // 🚀 DISCORD & LOCAL AI AGENT ECOSYSTEM WEBHOOK ENGINE
 // ═══════════════════════════════════════════════════════════════════════════
 
-/**
- * 🚀 Dispatches prompt text to Discord or a local AI agent ecosystem webhook
- */
 function sendPromptToWebhook(promptText, customUrl) {
   try {
     const text = String(promptText || '').trim();
@@ -2748,7 +2935,6 @@ function sendPromptToWebhook(promptText, customUrl) {
       };
     }
 
-    // Split into chunks if text exceeds Discord 2,000 char limit
     const chunks = [];
     if (text.length <= 1950) {
       chunks.push(text);
@@ -2801,9 +2987,6 @@ function sendPromptToWebhook(promptText, customUrl) {
   }
 }
 
-/**
- * 🚀 Sends current prompt from PROMPT_BUILDER (Debt Dispute card or B2) to Discord Webhook
- */
 function sendCurrentInSheetPromptToDiscord() {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -2845,9 +3028,6 @@ function sendCurrentInSheetPromptToDiscord() {
   }
 }
 
-/**
- * ⚙️ Prompts user to input or update Discord / Agent Webhook URL
- */
 function configureWebhookUrlPrompt(pendingPromptToSend) {
   try {
     const ui = SpreadsheetApp.getUi();
@@ -2903,10 +3083,10 @@ function getDiscordWebhookUrl() {
 
 /**
  * 📋 Lightweight 1-Click Prompt Copy Modal
- * Reads current composed prompt from PROMPT_BUILDER and provides instant 1-click clipboard copy
  */
 function showPromptCopyModal() {
   try {
+    if (!checkAuthorization_()) return;
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = getSheetByAnyName(ss, CONFIG.SHEETS.PROMPT_BUILDER);
     let promptText = '';
@@ -2921,7 +3101,7 @@ function showPromptCopyModal() {
     }
     
     if (!promptText || promptText.startsWith('✨')) {
-      SpreadsheetApp.getUi().alert('💡 Please select at least one option in the dropdowns first before copying!');
+      safeAlert_('💡 Please select at least one option in the dropdowns first before copying!');
       return;
     }
 
@@ -2980,7 +3160,7 @@ function showPromptCopyModal() {
     SpreadsheetApp.getUi().showModalDialog(output, '🎨 Prompt Ready to Copy');
   } catch (error) {
     logError('showPromptCopyModal', error);
-    SpreadsheetApp.getUi().alert('❌ Error: ' + error.message);
+    safeAlert_('❌ Error: ' + error.message);
   }
 }
 
@@ -2992,17 +3172,12 @@ function escapeHtml_(text) {
     .replace(/"/g, '&quot;');
 }
 
-/**
- * 🧪 Tests the import system
- */
 function testImportSystem() {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     
-    // Setup sheets
     setupImportSheets();
     
-    // Add test data
     const rawSheet = ss.getSheetByName(CONFIG.SHEETS.RAW_AI_DATA);
     rawSheet.getRange(2, 1, 3, 2).setValues([
       ['Hair Color', 'Silver'],
@@ -3010,8 +3185,7 @@ function testImportSystem() {
       ['Clothing', 'Victorian Dress']
     ]);
     
-    // Test import with lowercase section name
-    const result = executeImportFromRawData('character');  // Lowercase test!
+    const result = executeImportFromRawData('character');
     
     Logger.log(JSON.stringify(result, null, 2));
     
@@ -3026,18 +3200,12 @@ function testImportSystem() {
 // 📑 TAB BAR MANAGEMENT & CLEANUP
 // ═══════════════════════════════════════════════════════════════════════════
 
-/**
- * 🧹 Clean Tab Bar: Automatically hides all archived legacy tabs ([X] ...)
- * and internal staging/utility tabs (ALIAS, RAW_AI_DATA, IMPORT_DB, HELP_DB).
- * Ensures PROMPT_BUILDER or Overview remains visible and active.
- */
 function cleanTabBar(options) {
   try {
     const opts = options || {};
     const hideDbs = opts.hideDbs === true;
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    // 1. Ensure primary studio tab is visible and active first
     const primaryTab = ss.getSheetByName(CONFIG.SHEETS.PROMPT_BUILDER) || 
                        ss.getSheetByName('📋 Overview') || 
                        ss.getSheets()[0];
@@ -3048,7 +3216,6 @@ function cleanTabBar(options) {
       ss.setActiveSheet(primaryTab);
     }
 
-    // Auto-archive legacy Image Prompts tab if present without prefix
     try {
       const imgSheet = ss.getSheetByName('Image Prompts');
       if (imgSheet && !ss.getSheetByName('[X] Image Prompts')) {
@@ -3070,9 +3237,9 @@ function cleanTabBar(options) {
     ]);
 
     const dbNames = new Set([
-      CONFIG.SHEETS.CHARACTER, // DB_Character
-      CONFIG.SHEETS.SCENE,     // DB_Scene
-      CONFIG.SHEETS.CAMERA,    // DB_Camera
+      CONFIG.SHEETS.CHARACTER,
+      CONFIG.SHEETS.SCENE,
+      CONFIG.SHEETS.CAMERA,
       'Video'
     ]);
 
@@ -3087,7 +3254,6 @@ function cleanTabBar(options) {
       const isBackend = backendNames.has(name);
       const isDb = hideDbs && dbNames.has(name);
 
-      // Primary studio, log, and overview should never be auto-hidden
       const isProtected = (name === CONFIG.SHEETS.PROMPT_BUILDER || name === 'History/Log' || name === '📋 Overview');
 
       if (!isProtected && (isLegacy || isBackend || isDb)) {
@@ -3127,17 +3293,10 @@ function cleanTabBar(options) {
   }
 }
 
-/**
- * 🛡️ Studio Focus mode: Hides backend/archived tabs AND database reference tabs,
- * keeping only the interactive studio, overview, and history log.
- */
 function cleanTabBarStudioFocus() {
   return cleanTabBar({ hideDbs: true });
 }
 
-/**
- * 👁️ Unhide All Tabs: Restores visibility for all sheets in the workbook.
- */
 function unhideAllTabs() {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
